@@ -38,13 +38,14 @@ jobs:
           for mod in . generator; do
             (cd "$mod" && go mod download && go mod verify && go vet ./...)
           done
-      - name: Regenerate and verify pinned upstream Go fixtures
+      - name: Verify pinned upstream fixtures and generated static types
         if: runner.os == 'Linux'
         run: |
           ./tools/update-compat.sh
-          git diff --exit-code -- cmd/protoc/testdata/compat
-          test -z "$(git ls-files --others --exclude-standard -- cmd/protoc/testdata/compat)"
-      - name: Test generator, CLI, TCP compatibility and release tooling
+          ./tools/update-static-types.sh
+          git diff --exit-code -- cmd/protoc/testdata/{compat,static} staticproto/types/known
+          test -z "$(git ls-files --others --exclude-standard -- cmd/protoc/testdata/{compat,static} staticproto/types/known)"
+      - name: Test both generators, TCP compatibility, binary sizes and release tooling
         run: |
           (cd generator && go test -count=1 -v ./...)
           go test -count=1 -v ./...

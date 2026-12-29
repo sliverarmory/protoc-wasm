@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/internal/version"
 	"google.golang.org/protobuf/proto"
 	gengo "google.golang.org/protobuf/sliverarmory/internal_gengo"
+	static "google.golang.org/protobuf/sliverarmory/internal_static"
 	"google.golang.org/protobuf/types/pluginpb"
 )
 
@@ -61,10 +62,17 @@ func Generate(input []byte) ([]byte, error) {
 func newPlugin() (protogen.Options, func(*protogen.Plugin) error) {
 	var (
 		flags                                 flag.FlagSet
+		mode                                  = flags.String("mode", "upstream", "Go generation mode: upstream or static")
 		plugins                               = flags.String("plugins", "", "deprecated option")
 		experimentalStripNonFunctionalCodegen = flags.Bool("experimental_strip_nonfunctional_codegen", false, "experimental_strip_nonfunctional_codegen true means that the plugin will not emit certain parts of the generated code in order to make it possible to compare a proto2/proto3 file with its equivalent (according to proto spec) editions file. Primarily, this is the encoded descriptor.")
 	)
 	return protogen.Options{
+		ImportRewriteFunc: func(path protogen.GoImportPath) protogen.GoImportPath {
+			if *mode == "static" {
+				return static.ImportPath(path)
+			}
+			return path
+		},
 		ParamFunc:                    flags.Set,
 		InternalStripForEditionsDiff: experimentalStripNonFunctionalCodegen,
 	}, func(gen *protogen.Plugin) error {
@@ -72,10 +80,23 @@ func newPlugin() (protogen.Options, func(*protogen.Plugin) error) {
 			return errors.New("protoc-gen-go: plugins are not supported; use 'protoc --go-grpc_out=...' to generate gRPC\n\n" +
 				"See " + grpcDocURL + " for more information.")
 		}
-		for _, f := range gen.Files {
-			if f.Generate {
+		switch *mode {
+		case "upstream":
+			for _, f := range gen.Files {
+				if !f.Generate {
+					continue
+				}
 				gengo.GenerateFile(gen, f)
 			}
+		case "static":
+			if *experimentalStripNonFunctionalCodegen {
+				return errors.New("mode=static does not support experimental_strip_nonfunctional_codegen")
+			}
+			if err := static.Generate(gen); err != nil {
+				return err
+			}
+		default:
+			return fmt.Errorf("unknown Go generation mode %q: want upstream or static", *mode)
 		}
 		gen.SupportedFeatures = gengo.SupportedFeatures
 		gen.SupportedEditionsMinimum = gengo.SupportedEditionsMinimum

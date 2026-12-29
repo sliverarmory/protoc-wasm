@@ -1,0 +1,34 @@
+syntax = "proto2";
+package sample;
+option go_package = "example.org/static/packet";
+
+import "base.proto";
+
+extend base.Pair {
+  optional string label = 100 [default = "absent"];
+  repeated fixed32 numbers = 101 [packed = true];
+  optional base.Pair linked = 102;
+}
+
+message Packet {
+  optional base.Pair pair = 1;
+  repeated bool flags = 2 [packed = true];
+  repeated sfixed32 values = 3 [packed = true];
+  repeated sint64 deltas = 4;
+  map<bool, fixed64> counters = 5;
+  oneof variant {
+    base.Pair detail = 6;
+    bytes blob = 7;
+  }
+  optional Packet nested = 8;
+  optional float ratio = 9;
+  optional string name = 10 [default = "default"];
+  repeated base.Pair pairs = 11;
+  map<string, base.Pair> keyed = 12;
+}
+
+// Sharing code must preserve per-type defaults, names and wire encoding.
+message Stamp { optional sint32 offset = 1 [default = 1]; }
+message StampCopy { optional sint32 offset = 1 [default = 2]; }
+message Moved { optional sint32 offset = 2; }
+message Plain { optional int32 offset = 1; }

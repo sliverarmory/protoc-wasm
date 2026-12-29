@@ -82,3 +82,39 @@ func TestGenerateErrors(t *testing.T) {
 		t.Errorf("plugin option leaked into subsequent request: %s", err)
 	}
 }
+
+func TestGenerationModes(t *testing.T) {
+	upstream := generate(t, "paths=source_relative")
+	for _, mode := range []string{"static", "upstream", "static", ""} {
+		params := "paths=source_relative"
+		if mode != "" {
+			params += ",mode=" + mode
+		}
+		resp := generate(t, params)
+		if resp.GetError() != "" || len(resp.File) != 1 {
+			t.Fatalf("%q failed: %v", params, resp)
+		}
+		if mode != "static" {
+			if !proto.Equal(resp, upstream) {
+				t.Fatalf("%q differs from the default generator", params)
+			}
+			continue
+		}
+		src := resp.File[0].GetContent()
+		for _, method := range []string{"Marshal()", "MarshalAppend(", "Unmarshal(", "Size()", "GetUnknown()"} {
+			if !strings.Contains(src, method) {
+				t.Errorf("missing %s", method)
+			}
+		}
+		for _, marker := range []string{"rawDesc", "protoimpl", "protoreflect", "ProtoReflect", "func init("} {
+			if strings.Contains(src, marker) {
+				t.Errorf("static output contains %q", marker)
+			}
+		}
+	}
+	for _, bad := range []string{"mode=other", "mode=static,experimental_strip_nonfunctional_codegen=true"} {
+		if resp := generate(t, bad); resp.GetError() == "" || len(resp.File) != 0 {
+			t.Fatalf("expected an error for %s", bad)
+		}
+	}
+}

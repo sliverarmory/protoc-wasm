@@ -1,0 +1,12 @@
+syntax = "proto2";
+package sample.base;
+option go_package = "example.org/static/base";
+
+message Pair {
+  required int32 left = 1;
+  required int32 right = 2;
+  optional group Extra = 3 {
+    optional bytes payload = 4;
+  }
+  extensions 100 to 199;
+}

@@ -10,6 +10,15 @@ standalone command uses `protogen.Options.Run`. The embedded compiler calls
 `Generate` directly with a serialized plugin request. Both entry points use the
 same flags and callback.
 
+The default `--go_opt=mode=upstream` uses `internal_gengo`.
+`--go_opt=mode=static` selects [internal_static](internal_static), which emits
+typed structs and binary codecs for [staticproto](../staticproto). The
+generator reads descriptors at generation time. Only wire operations and
+typed field access are needed at runtime. After changing static output,
+run `./tools/update-static-types.sh` and `go test ./...` from the repository
+root to regenerate the static well-known types and compatibility examples,
+then check both backends against upstream.
+
 The local module path under `google.golang.org/protobuf` lets the fork import
 the original generator's internal Go packages. The repository root resolves
 this module with a local `replace` directive. Keep the runtime version in both
