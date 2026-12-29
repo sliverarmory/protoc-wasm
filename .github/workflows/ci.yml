@@ -38,17 +38,13 @@ jobs:
           for mod in . generator; do
             (cd "$mod" && go mod download && go mod verify && go vet ./...)
           done
-      - name: Install pinned upstream reference tools
+      - name: Regenerate and verify pinned upstream Go fixtures
         if: runner.os == 'Linux'
         run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o upstream.zip
-          echo '46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  upstream.zip' | sha256sum -c -
-          unzip -q upstream.zip -d native
-          GOBIN="$RUNNER_TEMP/native/bin" go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
-          echo "NATIVE_PROTOC=$RUNNER_TEMP/native/bin/protoc" >> "$GITHUB_ENV"
-          echo "UPSTREAM_GEN_GO=$RUNNER_TEMP/native/bin/protoc-gen-go" >> "$GITHUB_ENV"
-      - name: Test generator, CLI, generated Go and release tooling
+          ./tools/update-compat.sh
+          git diff --exit-code -- cmd/protoc/testdata/compat
+          test -z "$(git ls-files --others --exclude-standard -- cmd/protoc/testdata/compat)"
+      - name: Test generator, CLI, TCP compatibility and release tooling
         run: |
           (cd generator && go test -count=1 -v ./...)
           go test -count=1 -v ./...

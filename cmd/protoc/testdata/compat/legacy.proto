@@ -1,0 +1,15 @@
+syntax = "proto2";
+
+package compat;
+option go_package = "example.org/compat";
+
+message Legacy {
+  required int64 id = 1;
+  optional string label = 2 [default = "anonymous"];
+  repeated sint32 offsets = 3 [packed = false];
+  extensions 100 to 199;
+}
+
+extend Legacy {
+  optional bytes trace = 100;
+}

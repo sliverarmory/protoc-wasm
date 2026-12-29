@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package compat;
+option go_package = "example.org/compat";
+
+message Record {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    READY = 1;
+  }
+  message Point {
+    sfixed32 x = 1;
+    sfixed64 y = 2;
+  }
+
+  int32 count = 1;
+  uint32 limit = 2;
+  sint64 delta = 3;
+  fixed32 checksum = 4;
+  fixed64 token = 5;
+  float ratio = 6;
+  double distance = 7;
+  bool active = 8;
+  string name = 9;
+  bytes payload = 10;
+  State state = 11;
+  optional uint32 priority = 12;
+  map<string, Point> points = 13;
+  oneof destination {
+    string address = 15;
+    Point location = 16;
+  }
+}
