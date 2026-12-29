@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package compat;
+option go_package = "example.org/compat";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "record.proto";
+
+message Route {
+  message Segment {
+    message Stop {
+      Record.Point position = 1;
+      google.protobuf.Duration elapsed = 2;
+      oneof event {
+        Record.State state = 3;
+        sint64 correction = 4;
+        bytes marker = 5;
+      }
+    }
+
+    repeated Stop stops = 1;
+    map<int64, Segment> branches = 2;
+  }
+
+  Segment root = 1;
+  google.protobuf.Struct attributes = 2;
+}

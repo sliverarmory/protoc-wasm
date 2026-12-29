@@ -3,9 +3,11 @@ edition = "2024";
 package compat;
 option go_package = "example.org/compat";
 
+import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "legacy.proto";
 import "record.proto";
+import "route.proto";
 
 // The old schema knows only the first three fields and sends unpacked samples.
 message BatchV1 {
@@ -20,5 +22,7 @@ message Batch {
   repeated uint64 samples = 3 [features.repeated_field_encoding = PACKED];
   Legacy source = 4;
   google.protobuf.Timestamp created = 5;
+  Route route = 6;
+  google.protobuf.Any attachment = 7;
   bytes metadata = 2048;
 }

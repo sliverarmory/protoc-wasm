@@ -4,9 +4,21 @@ package compat;
 option go_package = "example.org/compat";
 
 message Legacy {
+  message Calibration {
+    enum Unit {
+      RAW = 0;
+      METERS = 1;
+      FEET = 2;
+    }
+    optional Unit unit = 1 [default = METERS];
+    optional double scale = 2 [default = 1.0];
+    repeated double coefficients = 3 [packed = true];
+  }
+
   required int64 id = 1;
   optional string label = 2 [default = "anonymous"];
   repeated sint32 offsets = 3 [packed = false];
+  optional Calibration calibration = 4;
   extensions 100 to 199;
 }
 

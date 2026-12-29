@@ -3,6 +3,8 @@ syntax = "proto3";
 package compat;
 option go_package = "example.org/compat";
 
+import "legacy.proto";
+
 message Record {
   enum State {
     STATE_UNSPECIFIED = 0;
@@ -30,4 +32,6 @@ message Record {
     string address = 15;
     Point location = 16;
   }
+  map<int32, Legacy.Calibration> calibrations = 17;
+  repeated bytes chunks = 18;
 }

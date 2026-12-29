@@ -86,7 +86,9 @@ type Record struct {
 	//
 	//	*Record_Address
 	//	*Record_Location
-	Destination   isRecord_Destination `protobuf_oneof:"destination"`
+	Destination   isRecord_Destination          `protobuf_oneof:"destination"`
+	Calibrations  map[int32]*Legacy_Calibration `protobuf:"bytes,17,rep,name=calibrations,proto3" json:"calibrations,omitempty" protobuf_key:"varint,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Chunks        [][]byte                      `protobuf:"bytes,18,rep,name=chunks,proto3" json:"chunks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -237,6 +239,20 @@ func (x *Record) GetLocation() *Record_Point {
 	return nil
 }
 
+func (x *Record) GetCalibrations() map[int32]*Legacy_Calibration {
+	if x != nil {
+		return x.Calibrations
+	}
+	return nil
+}
+
+func (x *Record) GetChunks() [][]byte {
+	if x != nil {
+		return x.Chunks
+	}
+	return nil
+}
+
 type isRecord_Destination interface {
 	isRecord_Destination()
 }
@@ -309,7 +325,7 @@ var File_record_proto protoreflect.FileDescriptor
 
 const file_record_proto_rawDesc = "" +
 	"\n" +
-	"\frecord.proto\x12\x06compat\"\x82\x05\n" +
+	"\frecord.proto\x12\x06compat\x1a\flegacy.proto\"\xbd\x06\n" +
 	"\x06Record\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\rR\x05limit\x12\x14\n" +
@@ -326,13 +342,18 @@ const file_record_proto_rawDesc = "" +
 	"\bpriority\x18\f \x01(\rH\x01R\bpriority\x88\x01\x01\x122\n" +
 	"\x06points\x18\r \x03(\v2\x1a.compat.Record.PointsEntryR\x06points\x12\x1a\n" +
 	"\aaddress\x18\x0f \x01(\tH\x00R\aaddress\x122\n" +
-	"\blocation\x18\x10 \x01(\v2\x14.compat.Record.PointH\x00R\blocation\x1a#\n" +
+	"\blocation\x18\x10 \x01(\v2\x14.compat.Record.PointH\x00R\blocation\x12D\n" +
+	"\fcalibrations\x18\x11 \x03(\v2 .compat.Record.CalibrationsEntryR\fcalibrations\x12\x16\n" +
+	"\x06chunks\x18\x12 \x03(\fR\x06chunks\x1a#\n" +
 	"\x05Point\x12\f\n" +
 	"\x01x\x18\x01 \x01(\x0fR\x01x\x12\f\n" +
 	"\x01y\x18\x02 \x01(\x10R\x01y\x1aO\n" +
 	"\vPointsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12*\n" +
-	"\x05value\x18\x02 \x01(\v2\x14.compat.Record.PointR\x05value:\x028\x01\")\n" +
+	"\x05value\x18\x02 \x01(\v2\x14.compat.Record.PointR\x05value:\x028\x01\x1a[\n" +
+	"\x11CalibrationsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\x05R\x03key\x120\n" +
+	"\x05value\x18\x02 \x01(\v2\x1a.compat.Legacy.CalibrationR\x05value:\x028\x01\")\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\t\n" +
 	"\x05READY\x10\x01B\r\n" +
@@ -352,23 +373,27 @@ func file_record_proto_rawDescGZIP() []byte {
 }
 
 var file_record_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_record_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_record_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_record_proto_goTypes = []any{
-	(Record_State)(0),    // 0: compat.Record.State
-	(*Record)(nil),       // 1: compat.Record
-	(*Record_Point)(nil), // 2: compat.Record.Point
-	nil,                  // 3: compat.Record.PointsEntry
+	(Record_State)(0),          // 0: compat.Record.State
+	(*Record)(nil),             // 1: compat.Record
+	(*Record_Point)(nil),       // 2: compat.Record.Point
+	nil,                        // 3: compat.Record.PointsEntry
+	nil,                        // 4: compat.Record.CalibrationsEntry
+	(*Legacy_Calibration)(nil), // 5: compat.Legacy.Calibration
 }
 var file_record_proto_depIdxs = []int32{
 	0, // 0: compat.Record.state:type_name -> compat.Record.State
 	3, // 1: compat.Record.points:type_name -> compat.Record.PointsEntry
 	2, // 2: compat.Record.location:type_name -> compat.Record.Point
-	2, // 3: compat.Record.PointsEntry.value:type_name -> compat.Record.Point
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	4, // 3: compat.Record.calibrations:type_name -> compat.Record.CalibrationsEntry
+	2, // 4: compat.Record.PointsEntry.value:type_name -> compat.Record.Point
+	5, // 5: compat.Record.CalibrationsEntry.value:type_name -> compat.Legacy.Calibration
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_record_proto_init() }
@@ -376,6 +401,7 @@ func file_record_proto_init() {
 	if File_record_proto != nil {
 		return
 	}
+	file_legacy_proto_init()
 	file_record_proto_msgTypes[0].OneofWrappers = []any{
 		(*Record_Address)(nil),
 		(*Record_Location)(nil),
@@ -386,7 +412,7 @@ func file_record_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_record_proto_rawDesc), len(file_record_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

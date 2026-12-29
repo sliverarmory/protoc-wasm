@@ -9,6 +9,7 @@ package compat
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	anypb "google.golang.org/protobuf/types/known/anypb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	unsafe "unsafe"
@@ -134,6 +135,8 @@ type Batch struct {
 	xxx_hidden_Samples     []uint64               `protobuf:"varint,3,rep,packed,name=samples"`
 	xxx_hidden_Source      *Legacy                `protobuf:"bytes,4,opt,name=source"`
 	xxx_hidden_Created     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created"`
+	xxx_hidden_Route       *Route                 `protobuf:"bytes,6,opt,name=route"`
+	xxx_hidden_Attachment  *anypb.Any             `protobuf:"bytes,7,opt,name=attachment"`
 	xxx_hidden_Metadata    []byte                 `protobuf:"bytes,2048,opt,name=metadata"`
 	XXX_raceDetectHookData protoimpl.RaceDetectHookData
 	XXX_presence           [1]uint32
@@ -203,6 +206,20 @@ func (x *Batch) GetCreated() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Batch) GetRoute() *Route {
+	if x != nil {
+		return x.xxx_hidden_Route
+	}
+	return nil
+}
+
+func (x *Batch) GetAttachment() *anypb.Any {
+	if x != nil {
+		return x.xxx_hidden_Attachment
+	}
+	return nil
+}
+
 func (x *Batch) GetMetadata() []byte {
 	if x != nil {
 		return x.xxx_hidden_Metadata
@@ -212,7 +229,7 @@ func (x *Batch) GetMetadata() []byte {
 
 func (x *Batch) SetSequence(v uint64) {
 	x.xxx_hidden_Sequence = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 0, 8)
 }
 
 func (x *Batch) SetRecords(v []*Record) {
@@ -231,12 +248,20 @@ func (x *Batch) SetCreated(v *timestamppb.Timestamp) {
 	x.xxx_hidden_Created = v
 }
 
+func (x *Batch) SetRoute(v *Route) {
+	x.xxx_hidden_Route = v
+}
+
+func (x *Batch) SetAttachment(v *anypb.Any) {
+	x.xxx_hidden_Attachment = v
+}
+
 func (x *Batch) SetMetadata(v []byte) {
 	if v == nil {
 		v = []byte{}
 	}
 	x.xxx_hidden_Metadata = v
-	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 5, 6)
+	protoimpl.X.SetPresent(&(x.XXX_presence[0]), 7, 8)
 }
 
 func (x *Batch) HasSequence() bool {
@@ -260,11 +285,25 @@ func (x *Batch) HasCreated() bool {
 	return x.xxx_hidden_Created != nil
 }
 
+func (x *Batch) HasRoute() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Route != nil
+}
+
+func (x *Batch) HasAttachment() bool {
+	if x == nil {
+		return false
+	}
+	return x.xxx_hidden_Attachment != nil
+}
+
 func (x *Batch) HasMetadata() bool {
 	if x == nil {
 		return false
 	}
-	return protoimpl.X.Present(&(x.XXX_presence[0]), 5)
+	return protoimpl.X.Present(&(x.XXX_presence[0]), 7)
 }
 
 func (x *Batch) ClearSequence() {
@@ -280,20 +319,30 @@ func (x *Batch) ClearCreated() {
 	x.xxx_hidden_Created = nil
 }
 
+func (x *Batch) ClearRoute() {
+	x.xxx_hidden_Route = nil
+}
+
+func (x *Batch) ClearAttachment() {
+	x.xxx_hidden_Attachment = nil
+}
+
 func (x *Batch) ClearMetadata() {
-	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 5)
+	protoimpl.X.ClearPresent(&(x.XXX_presence[0]), 7)
 	x.xxx_hidden_Metadata = nil
 }
 
 type Batch_builder struct {
 	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
 
-	Sequence *uint64
-	Records  []*Record
-	Samples  []uint64
-	Source   *Legacy
-	Created  *timestamppb.Timestamp
-	Metadata []byte
+	Sequence   *uint64
+	Records    []*Record
+	Samples    []uint64
+	Source     *Legacy
+	Created    *timestamppb.Timestamp
+	Route      *Route
+	Attachment *anypb.Any
+	Metadata   []byte
 }
 
 func (b0 Batch_builder) Build() *Batch {
@@ -301,15 +350,17 @@ func (b0 Batch_builder) Build() *Batch {
 	b, x := &b0, m0
 	_, _ = b, x
 	if b.Sequence != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 0, 8)
 		x.xxx_hidden_Sequence = *b.Sequence
 	}
 	x.xxx_hidden_Records = &b.Records
 	x.xxx_hidden_Samples = b.Samples
 	x.xxx_hidden_Source = b.Source
 	x.xxx_hidden_Created = b.Created
+	x.xxx_hidden_Route = b.Route
+	x.xxx_hidden_Attachment = b.Attachment
 	if b.Metadata != nil {
-		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 5, 6)
+		protoimpl.X.SetPresentNonAtomic(&(x.XXX_presence[0]), 7, 8)
 		x.xxx_hidden_Metadata = b.Metadata
 	}
 	return m0
@@ -319,17 +370,21 @@ var File_batch_proto protoreflect.FileDescriptor
 
 const file_batch_proto_rawDesc = "" +
 	"\n" +
-	"\vbatch.proto\x12\x06compat\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\flegacy.proto\x1a\frecord.proto\"p\n" +
+	"\vbatch.proto\x12\x06compat\x1a\x19google/protobuf/any.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\flegacy.proto\x1a\frecord.proto\x1a\vroute.proto\"p\n" +
 	"\aBatchV1\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12(\n" +
 	"\arecords\x18\x02 \x03(\v2\x0e.compat.RecordR\arecords\x12\x1f\n" +
-	"\asamples\x18\x03 \x03(\x04B\x05\xaa\x01\x02\x18\x02R\asamples\"\xe9\x01\n" +
+	"\asamples\x18\x03 \x03(\x04B\x05\xaa\x01\x02\x18\x02R\asamples\"\xc4\x02\n" +
 	"\x05Batch\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12(\n" +
 	"\arecords\x18\x02 \x03(\v2\x0e.compat.RecordR\arecords\x12\x1f\n" +
 	"\asamples\x18\x03 \x03(\x04B\x05\xaa\x01\x02\x18\x01R\asamples\x12&\n" +
 	"\x06source\x18\x04 \x01(\v2\x0e.compat.LegacyR\x06source\x124\n" +
-	"\acreated\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\acreated\x12\x1b\n" +
+	"\acreated\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\acreated\x12#\n" +
+	"\x05route\x18\x06 \x01(\v2\r.compat.RouteR\x05route\x124\n" +
+	"\n" +
+	"attachment\x18\a \x01(\v2\x14.google.protobuf.AnyR\n" +
+	"attachment\x12\x1b\n" +
 	"\bmetadata\x18\x80\x10 \x01(\fR\bmetadataB\x14Z\x12example.org/compatb\beditionsp\xe9\a"
 
 var file_batch_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
@@ -339,17 +394,21 @@ var file_batch_proto_goTypes = []any{
 	(*Record)(nil),                // 2: compat.Record
 	(*Legacy)(nil),                // 3: compat.Legacy
 	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
+	(*Route)(nil),                 // 5: compat.Route
+	(*anypb.Any)(nil),             // 6: google.protobuf.Any
 }
 var file_batch_proto_depIdxs = []int32{
 	2, // 0: compat.BatchV1.records:type_name -> compat.Record
 	2, // 1: compat.Batch.records:type_name -> compat.Record
 	3, // 2: compat.Batch.source:type_name -> compat.Legacy
 	4, // 3: compat.Batch.created:type_name -> google.protobuf.Timestamp
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	5, // 4: compat.Batch.route:type_name -> compat.Route
+	6, // 5: compat.Batch.attachment:type_name -> google.protobuf.Any
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_batch_proto_init() }
@@ -359,6 +418,7 @@ func file_batch_proto_init() {
 	}
 	file_legacy_proto_init()
 	file_record_proto_init()
+	file_route_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

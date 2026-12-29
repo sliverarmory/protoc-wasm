@@ -21,11 +21,71 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type Legacy_Calibration_Unit int32
+
+const (
+	Legacy_Calibration_RAW    Legacy_Calibration_Unit = 0
+	Legacy_Calibration_METERS Legacy_Calibration_Unit = 1
+	Legacy_Calibration_FEET   Legacy_Calibration_Unit = 2
+)
+
+// Enum value maps for Legacy_Calibration_Unit.
+var (
+	Legacy_Calibration_Unit_name = map[int32]string{
+		0: "RAW",
+		1: "METERS",
+		2: "FEET",
+	}
+	Legacy_Calibration_Unit_value = map[string]int32{
+		"RAW":    0,
+		"METERS": 1,
+		"FEET":   2,
+	}
+)
+
+func (x Legacy_Calibration_Unit) Enum() *Legacy_Calibration_Unit {
+	p := new(Legacy_Calibration_Unit)
+	*p = x
+	return p
+}
+
+func (x Legacy_Calibration_Unit) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Legacy_Calibration_Unit) Descriptor() protoreflect.EnumDescriptor {
+	return file_legacy_proto_enumTypes[0].Descriptor()
+}
+
+func (Legacy_Calibration_Unit) Type() protoreflect.EnumType {
+	return &file_legacy_proto_enumTypes[0]
+}
+
+func (x Legacy_Calibration_Unit) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Do not use.
+func (x *Legacy_Calibration_Unit) UnmarshalJSON(b []byte) error {
+	num, err := protoimpl.X.UnmarshalJSONEnum(x.Descriptor(), b)
+	if err != nil {
+		return err
+	}
+	*x = Legacy_Calibration_Unit(num)
+	return nil
+}
+
+// Deprecated: Use Legacy_Calibration_Unit.Descriptor instead.
+func (Legacy_Calibration_Unit) EnumDescriptor() ([]byte, []int) {
+	return file_legacy_proto_rawDescGZIP(), []int{0, 0, 0}
+}
+
 type Legacy struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Id              *int64                 `protobuf:"varint,1,req,name=id" json:"id,omitempty"`
 	Label           *string                `protobuf:"bytes,2,opt,name=label,def=anonymous" json:"label,omitempty"`
 	Offsets         []int32                `protobuf:"zigzag32,3,rep,name=offsets" json:"offsets,omitempty"`
+	Calibration     *Legacy_Calibration    `protobuf:"bytes,4,opt,name=calibration" json:"calibration,omitempty"`
 	extensionFields protoimpl.ExtensionFields
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -87,6 +147,79 @@ func (x *Legacy) GetOffsets() []int32 {
 	return nil
 }
 
+func (x *Legacy) GetCalibration() *Legacy_Calibration {
+	if x != nil {
+		return x.Calibration
+	}
+	return nil
+}
+
+type Legacy_Calibration struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Unit          *Legacy_Calibration_Unit `protobuf:"varint,1,opt,name=unit,enum=compat.Legacy_Calibration_Unit,def=1" json:"unit,omitempty"`
+	Scale         *float64                 `protobuf:"fixed64,2,opt,name=scale,def=1" json:"scale,omitempty"`
+	Coefficients  []float64                `protobuf:"fixed64,3,rep,packed,name=coefficients" json:"coefficients,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+// Default values for Legacy_Calibration fields.
+const (
+	Default_Legacy_Calibration_Unit  = Legacy_Calibration_METERS
+	Default_Legacy_Calibration_Scale = float64(1)
+)
+
+func (x *Legacy_Calibration) Reset() {
+	*x = Legacy_Calibration{}
+	mi := &file_legacy_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Legacy_Calibration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Legacy_Calibration) ProtoMessage() {}
+
+func (x *Legacy_Calibration) ProtoReflect() protoreflect.Message {
+	mi := &file_legacy_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Legacy_Calibration.ProtoReflect.Descriptor instead.
+func (*Legacy_Calibration) Descriptor() ([]byte, []int) {
+	return file_legacy_proto_rawDescGZIP(), []int{0, 0}
+}
+
+func (x *Legacy_Calibration) GetUnit() Legacy_Calibration_Unit {
+	if x != nil && x.Unit != nil {
+		return *x.Unit
+	}
+	return Default_Legacy_Calibration_Unit
+}
+
+func (x *Legacy_Calibration) GetScale() float64 {
+	if x != nil && x.Scale != nil {
+		return *x.Scale
+	}
+	return Default_Legacy_Calibration_Scale
+}
+
+func (x *Legacy_Calibration) GetCoefficients() []float64 {
+	if x != nil {
+		return x.Coefficients
+	}
+	return nil
+}
+
 var file_legacy_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*Legacy)(nil),
@@ -108,11 +241,21 @@ var File_legacy_proto protoreflect.FileDescriptor
 
 const file_legacy_proto_rawDesc = "" +
 	"\n" +
-	"\flegacy.proto\x12\x06compat\"^\n" +
+	"\flegacy.proto\x12\x06compat\"\xd1\x02\n" +
 	"\x06Legacy\x12\x0e\n" +
 	"\x02id\x18\x01 \x02(\x03R\x02id\x12\x1f\n" +
 	"\x05label\x18\x02 \x01(\t:\tanonymousR\x05label\x12\x1c\n" +
-	"\aoffsets\x18\x03 \x03(\x11B\x02\x10\x00R\aoffsets*\x05\bd\x10\xc8\x01:$\n" +
+	"\aoffsets\x18\x03 \x03(\x11B\x02\x10\x00R\aoffsets\x12<\n" +
+	"\vcalibration\x18\x04 \x01(\v2\x1a.compat.Legacy.CalibrationR\vcalibration\x1a\xb2\x01\n" +
+	"\vCalibration\x12;\n" +
+	"\x04unit\x18\x01 \x01(\x0e2\x1f.compat.Legacy.Calibration.Unit:\x06METERSR\x04unit\x12\x17\n" +
+	"\x05scale\x18\x02 \x01(\x01:\x011R\x05scale\x12&\n" +
+	"\fcoefficients\x18\x03 \x03(\x01B\x02\x10\x01R\fcoefficients\"%\n" +
+	"\x04Unit\x12\a\n" +
+	"\x03RAW\x10\x00\x12\n" +
+	"\n" +
+	"\x06METERS\x10\x01\x12\b\n" +
+	"\x04FEET\x10\x02*\x05\bd\x10\xc8\x01:$\n" +
 	"\x05trace\x12\x0e.compat.Legacy\x18d \x01(\fR\x05traceB\x14Z\x12example.org/compat"
 
 var (
@@ -127,17 +270,22 @@ func file_legacy_proto_rawDescGZIP() []byte {
 	return file_legacy_proto_rawDescData
 }
 
-var file_legacy_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_legacy_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_legacy_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_legacy_proto_goTypes = []any{
-	(*Legacy)(nil), // 0: compat.Legacy
+	(Legacy_Calibration_Unit)(0), // 0: compat.Legacy.Calibration.Unit
+	(*Legacy)(nil),               // 1: compat.Legacy
+	(*Legacy_Calibration)(nil),   // 2: compat.Legacy.Calibration
 }
 var file_legacy_proto_depIdxs = []int32{
-	0, // 0: compat.trace:extendee -> compat.Legacy
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	0, // [0:1] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: compat.Legacy.calibration:type_name -> compat.Legacy.Calibration
+	0, // 1: compat.Legacy.Calibration.unit:type_name -> compat.Legacy.Calibration.Unit
+	1, // 2: compat.trace:extendee -> compat.Legacy
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	2, // [2:3] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_legacy_proto_init() }
@@ -150,13 +298,14 @@ func file_legacy_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_legacy_proto_rawDesc), len(file_legacy_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   1,
+			NumEnums:      1,
+			NumMessages:   2,
 			NumExtensions: 1,
 			NumServices:   0,
 		},
 		GoTypes:           file_legacy_proto_goTypes,
 		DependencyIndexes: file_legacy_proto_depIdxs,
+		EnumInfos:         file_legacy_proto_enumTypes,
 		MessageInfos:      file_legacy_proto_msgTypes,
 		ExtensionInfos:    file_legacy_proto_extTypes,
 	}.Build()

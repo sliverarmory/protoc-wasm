@@ -25,8 +25,16 @@ func TestTCPCompatibility(t *testing.T) {
 	}
 	cli := filepath.Join(dir, "protoc"+ext)
 	runOK(t, ".", "go", "build", "-o", cli, ".")
-	runOK(t, fixtures, cli, "--go_out="+dir, "--go_opt=paths=source_relative",
-		"legacy.proto", "record.proto", "batch.proto")
+	// Use the same set of schemas as tools/update-compat.sh.
+	schemas, err := filepath.Glob(filepath.Join(fixtures, "*.proto"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flags := []string{"--go_out=" + dir, "--go_opt=paths=source_relative"}
+	for _, schema := range schemas {
+		flags = append(flags, filepath.Base(schema))
+	}
+	runOK(t, fixtures, cli, flags...)
 
 	client := filepath.Join(dir, "client"+ext)
 	args := []string{"test", "-c", "-mod=readonly", "-o", client}
