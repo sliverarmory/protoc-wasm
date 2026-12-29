@@ -1,0 +1,7 @@
+edition = "2024";
+package contact;
+option go_package = "example.org/contact";
+import "address.proto";
+message Book {
+  repeated Address entries = 1;
+}

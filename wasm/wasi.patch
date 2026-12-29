@@ -1,0 +1,46 @@
+--- a/src/google/protobuf/compiler/command_line_interface.cc
++++ b/src/google/protobuf/compiler/command_line_interface.cc
+@@ -216,7 +216,10 @@
+ 
+ // Get the absolute path of this protoc binary.
+ bool GetProtocAbsolutePath(std::string* path) {
+-#ifdef _WIN32
++#ifdef __wasi__
++  const char buffer[] = "/__protoc/protoc";
++  int len = sizeof(buffer) - 1;
++#elif defined(_WIN32)
+   char buffer[MAX_PATH];
+   int len = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+ #elif defined(__APPLE__)
+--- a/src/google/protobuf/compiler/subprocess.h
++++ b/src/google/protobuf/compiler/subprocess.h
+@@ -64,7 +64,10 @@
+ #endif
+ 
+  private:
+-#ifdef _WIN32
++#ifdef __wasi__
++  std::string argv_;
++  SearchMode mode_;
++#elif defined(_WIN32)
+   DWORD process_start_error_;
+   HANDLE child_handle_;
+ 
+--- a/src/google/protobuf/compiler/main.cc
++++ b/src/google/protobuf/compiler/main.cc
+@@ -145,7 +145,15 @@
+   return google::protobuf::compiler::ProtobufMain(argc, argv_mbcs);
+ }
+ #else
++#include <cstdlib>
++#include <cstdio>
++#include <unistd.h>
+ int main(int argc, char* argv[]) {
++  // WASI starts at /. Restore the host working directory before parsing paths.
++  if (chdir(std::getenv("PWD")) != 0) {
++    std::perror("protoc: chdir");
++    return 1;
++  }
+   return google::protobuf::compiler::ProtobufMain(argc, argv);
+ }
+ #endif

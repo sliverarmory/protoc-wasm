@@ -1,0 +1,64 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: |
+            go.sum
+            generator/go.sum
+      - name: Verify dependencies and vet both modules
+        run: |
+          for mod in . generator; do
+            (cd "$mod" && go mod download && go mod verify && go vet ./...)
+          done
+      - name: Install pinned upstream reference tools
+        if: runner.os == 'Linux'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protoc-37.1-linux-x86_64.zip -o upstream.zip
+          echo '46f17ec11a31c78aee697c1e588924b8a3c85d72ffbd10690f6b617a331e4bd8  upstream.zip' | sha256sum -c -
+          unzip -q upstream.zip -d native
+          GOBIN="$RUNNER_TEMP/native/bin" go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
+          echo "NATIVE_PROTOC=$RUNNER_TEMP/native/bin/protoc" >> "$GITHUB_ENV"
+          echo "UPSTREAM_GEN_GO=$RUNNER_TEMP/native/bin/protoc-gen-go" >> "$GITHUB_ENV"
+      - name: Test generator, CLI, generated Go and release tooling
+        run: |
+          (cd generator && go test -count=1 -v ./...)
+          go test -count=1 -v ./...
+          git diff --exit-code
+      - name: Smoke test the packaged commands
+        if: runner.os == 'Linux'
+        run: |
+          go run ./tools/release -version v0.0.0-ci -targets linux/amd64,windows/arm64,darwin/arm64
+          cd dist
+          sha256sum --check SHA256SUMS
+          tar xzf *linux_amd64.tar.gz
+          ./protoc --version
+          ./protoc-gen-go --version

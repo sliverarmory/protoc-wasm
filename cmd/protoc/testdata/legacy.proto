@@ -1,0 +1,8 @@
+syntax = "proto2";
+package contact;
+option go_package = "example.org/contact";
+
+message Legacy {
+  required int64 id = 1;
+  optional string label = 2 [default = "anonymous"];
+}

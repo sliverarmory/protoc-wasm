@@ -1,0 +1,13 @@
+syntax = "proto3";
+package contact;
+option go_package = "example.org/contact";
+import "google/protobuf/timestamp.proto";
+message Address {
+  optional string name = 1;
+  google.protobuf.Timestamp last_used = 2;
+  map<string,string> memo = 3;
+  oneof entry {
+     string phone = 4;
+     string email = 5;
+  }
+}
