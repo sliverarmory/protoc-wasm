@@ -38,8 +38,6 @@ func TestStaticDeclarations(t *testing.T) {
 			field: { name: "rate" number: 5 type: TYPE_FLOAT default_value: "nan" }
 			field: { name: "ratio" number: 6 type: TYPE_DOUBLE default_value: "-inf" }
 			field: { name: "marshal_append" number: 9 type: TYPE_STRING }
-			field: { name: "proto_unknown" number: 10 type: TYPE_UINT32 }
-			field: { name: "proto_set_unknown" number: 11 type: TYPE_UINT32 }
 			field: { name: "set_code" number: 12 type: TYPE_UINT32 }
 			field: { name: "count" number: 7 type: TYPE_INT32 oneof_index: 0 }
 			field: { name: "child" number: 8 type: TYPE_MESSAGE type_name: ".test.Values" oneof_index: 0 }
@@ -84,7 +82,11 @@ func TestValues(t *testing.T) {
 		t.Fatal("enum defaults and aliases")
 	}
 	Default_Values_Payload = []byte("abc")
-	v := new(Values)
+	size, code, setCode := uint64(13), Code_OTHER, uint32(4)
+	v := &Values{Size: &size, Code: &code, SetCode: &setCode, MarshalAppend: new(string)}
+	if v.GetSize() != 13 || v.GetCode() != Code_OTHER || v.GetSetCode() != 4 {
+		t.Fatal("upstream struct literal names")
+	}
 	if !math.IsNaN(float64(v.GetRate())) || !math.IsInf(v.GetRatio(), -1) {
 		t.Fatal("floating point defaults")
 	}
@@ -98,10 +100,12 @@ func TestValues(t *testing.T) {
 	v.ProtoSetUnknown([]byte{8, 1})
 	if !v.HasSize() || v.GetSize() != 0 || v.GetMarshalAppend() != "append" ||
 	   v.GetUnknown() != "string" || len(v.ProtoUnknown()) != 2 { t.Fatal("reserved names") }
-	v.SetCode(Code_OTHER)
-	v.SetSetCode(4)
-	if v.GetCode() != Code_OTHER || v.GetSetCode() != 4 { t.Fatal("setter collision") }
-	var raw Raw
+	code = Code_FIRST
+	v.Code = &code
+	v.SetSetCode(5)
+	if v.GetCode() != Code_FIRST || v.GetSetCode() != 5 || *v.SetCode != 5 { t.Fatal("setter collision") }
+	raw := Raw{Size: &Raw_Counter{Counter: 3}}
+	if raw.GetCounter() != 3 || raw.GetSize() == nil { t.Fatal("upstream oneof storage") }
 	raw.SetUnknown([]byte("schema"))
 	raw.ProtoSetUnknown([]byte{8, 1})
 	raw.SetCounter(1)

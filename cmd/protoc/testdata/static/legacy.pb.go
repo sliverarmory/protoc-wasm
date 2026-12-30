@@ -136,6 +136,16 @@ func (x *Legacy) ProtoMerge(src staticproto.Message) {
 }
 func (x *Legacy) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Legacy) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Legacy) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Legacy) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *Legacy) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Legacy) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *Legacy) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -158,9 +168,6 @@ func (x *Legacy) ProtoSize(o staticproto.MarshalOptions) int {
 		n += wire.SizeBytes(x.Calibration.ProtoSize(o))
 	}
 	return n
-}
-func (x *Legacy) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
 }
 func (x *Legacy) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil && !o.AllowPartial {
@@ -199,15 +206,6 @@ func (x *Legacy) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, e
 	}
 	return staticproto.AppendUnknown(b, raw), nil
 }
-func (x *Legacy) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *Legacy) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *Legacy) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
-}
 func (x *Legacy) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
@@ -223,13 +221,15 @@ func (x *Legacy) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error 
 			if d.Type != 0 {
 				break
 			}
-			x.SetId(int64(d.Bits))
+			v := int64(d.Bits)
+			x.Id = &v
 			continue
 		case 2:
 			if d.Type != 2 {
 				break
 			}
-			x.SetLabel(string(d.Bytes))
+			v := string(d.Bytes)
+			x.Label = &v
 			continue
 		case 3:
 			if d.Type != 0 && d.Type != wire.BytesType {
@@ -377,6 +377,16 @@ func (x *Legacy_Calibration) ProtoMerge(src staticproto.Message) {
 }
 func (x *Legacy_Calibration) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Legacy_Calibration) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Legacy_Calibration) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Legacy_Calibration) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *Legacy_Calibration) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Legacy_Calibration) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *Legacy_Calibration) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -398,9 +408,6 @@ func (x *Legacy_Calibration) ProtoSize(o staticproto.MarshalOptions) int {
 	}
 	return n
 }
-func (x *Legacy_Calibration) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
-}
 func (x *Legacy_Calibration) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
@@ -421,15 +428,6 @@ func (x *Legacy_Calibration) ProtoMarshal(b []byte, o staticproto.MarshalOptions
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Legacy_Calibration) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *Legacy_Calibration) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *Legacy_Calibration) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
-}
 func (x *Legacy_Calibration) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
@@ -445,13 +443,15 @@ func (x *Legacy_Calibration) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOpt
 			if d.Type != 0 {
 				break
 			}
-			x.SetUnit(Legacy_Calibration_Unit(d.Bits))
+			v := Legacy_Calibration_Unit(d.Bits)
+			x.Unit = &v
 			continue
 		case 2:
 			if d.Type != 1 {
 				break
 			}
-			x.SetScale(math.Float64frombits(d.Bits))
+			v := math.Float64frombits(d.Bits)
+			x.Scale = &v
 			continue
 		case 3:
 			if d.Type != 1 && d.Type != wire.BytesType {
@@ -518,7 +518,11 @@ func (x *extension_Trace) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOption
 			if d.Type != 2 {
 				break
 			}
-			x.SetValue(append([]byte{}, d.Bytes...))
+			v := append([]byte{}, d.Bytes...)
+			if v == nil {
+				v = []byte{}
+			}
+			x.Value = v
 			continue
 		}
 		if !o.DiscardUnknown {

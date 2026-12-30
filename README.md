@@ -82,6 +82,45 @@ Static `.pb.go` files contain no nonempty string literals outside imports and
 no nonempty byte literals. Go identifiers and source comments remain visible.
 Regenerate **all** static packages together when upgrading the runtime.
 
+#### Field names and method collisions
+
+Static generation preserves upstream protogen's exported field, getter and
+oneof storage names, including `Size` fields and keyed struct literals.
+Upstream's own naming rules still apply (for example, a `reset` field becomes
+`Reset_`). Static generation never adds underscores to make room for a method.
+
+Convenience methods (`Size`, `Marshal`, `MarshalAppend`, `Unmarshal`,
+`UnmarshalMerge`, `CheckInitialized`, `GetUnknown`, `SetUnknown`, and the
+`Set*`, `Has*`, `Clear*` helpers) are omitted when they conflict with those
+names. Use direct fields or the package-level operations, which work for every
+static message through `proto.Message` and the codec hooks:
+
+```go
+info := &FileInfo{Size: 42} // Same exported field as upstream generation.
+info.Size = 64
+var message proto.Message = info // proto aliases staticproto, as above.
+wire, err := proto.Marshal(message)
+size := proto.Size(message) // Encoded length; info.Size is the schema value.
+```
+
+`staticproto.Message` requires `Reset` and the `ProtoNew`, `ProtoValid`,
+`ProtoEqual`, `ProtoMerge`, `ProtoSize`, `ProtoMarshal`, `ProtoUnmarshal`,
+`ProtoCheck`, `ProtoUnknown` and `ProtoSetUnknown` hooks. An exported storage
+member that collides with a required hook causes an explicit generation error,
+identifying the message and Go member; it is never silently renamed.
+`ProtoExtensions` is also required for messages with extension ranges.
+A oneof case's storage is on its wrapper, so a case named `proto_size` can
+coexist with the parent message's `ProtoSize` hook. When static mode reports
+a required-hook collision, use the upstream generator or change the
+conflicting schema name.
+
+For applications that stage a private build workspace, Go import specs can
+map `google.golang.org/protobuf/proto` to
+`github.com/sliverarmory/protoc-wasm/staticproto`, preserving an explicit
+alias or adding the default `proto` alias. Keep tracked application sources
+using their original imports and generate all staged messages in static mode.
+This supports the package-level binary API; it does not provide `ProtoReflect`.
+
 #### Caller-supplied defaults and names
 
 * Set explicit proto2 or Editions string and bytes defaults in the declaring
@@ -100,8 +139,10 @@ Regenerate **all** static packages together when upgrading the runtime.
 
 #### Binary operations
 
-* Messages have typed accessors, presence checks, `Size`, `Marshal`,
-  `MarshalAppend` and `Unmarshal`. The package also provides `Equal`, `Clone`,
+* Messages have typed getters and, when names permit, setters, presence
+  checks, `Size`, `Marshal`, `MarshalAppend` and `Unmarshal` conveniences.
+  Package-level `Marshal`, `MarshalAppend`, `Unmarshal` and `Size` work even
+  when conveniences are omitted. The package also provides `Equal`, `Clone`,
   `CloneOf`, `Merge`, `Reset` and `CheckInitialized`. Access unrecognized wire
   fields with `ProtoUnknown` and `ProtoSetUnknown`. The `GetUnknown` and
   `SetUnknown` aliases remain available when the schema permits.

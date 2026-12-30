@@ -266,6 +266,16 @@ func (x *FieldMask) ProtoMerge(src staticproto.Message) {
 }
 func (x *FieldMask) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *FieldMask) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *FieldMask) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *FieldMask) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *FieldMask) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *FieldMask) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *FieldMask) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -276,9 +286,6 @@ func (x *FieldMask) ProtoSize(o staticproto.MarshalOptions) int {
 		n += wire.SizeBytes(len(item))
 	}
 	return n
-}
-func (x *FieldMask) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
 }
 func (x *FieldMask) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
@@ -291,15 +298,6 @@ func (x *FieldMask) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte
 		b = staticproto.AppendString(b, 1, item)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
-}
-func (x *FieldMask) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *FieldMask) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *FieldMask) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
 }
 func (x *FieldMask) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {

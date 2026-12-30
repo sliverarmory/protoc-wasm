@@ -143,6 +143,16 @@ func (x *Any) ProtoMerge(src staticproto.Message) {
 }
 func (x *Any) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Any) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Any) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Any) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *Any) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Any) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *Any) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -158,9 +168,6 @@ func (x *Any) ProtoSize(o staticproto.MarshalOptions) int {
 	}
 	return n
 }
-func (x *Any) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
-}
 func (x *Any) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
@@ -175,15 +182,6 @@ func (x *Any) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, erro
 		b = staticproto.AppendBytes(b, 2, x.Value)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
-}
-func (x *Any) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *Any) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *Any) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
 }
 func (x *Any) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
@@ -203,13 +201,15 @@ func (x *Any) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 			if !utf8.Valid(d.Bytes) {
 				return staticproto.ErrUTF8
 			}
-			x.SetTypeUrl(string(d.Bytes))
+			v := string(d.Bytes)
+			x.TypeUrl = v
 			continue
 		case 2:
 			if d.Type != 2 {
 				break
 			}
-			x.SetValue(append([]byte{}, d.Bytes...))
+			v := append([]byte{}, d.Bytes...)
+			x.Value = v
 			continue
 		}
 		if !o.DiscardUnknown {

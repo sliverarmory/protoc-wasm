@@ -140,7 +140,7 @@ func TestSharedCodecs(t *testing.T) {
 		{&Plain{Offset: proto.Int32(5)}, []byte{8, 5}},
 	} {
 		b, err := proto.Marshal(tc.message)
-		if err != nil || !bytes.Equal(b, tc.wire) || len(b) != tc.message.Size() {
+		if err != nil || !bytes.Equal(b, tc.wire) || len(b) != proto.Size(tc.message) {
 			t.Fatalf("%T: %x, %v", tc.message, b, err)
 		}
 	}

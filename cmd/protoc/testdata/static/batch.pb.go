@@ -113,6 +113,16 @@ func (x *BatchV1) ProtoMerge(src staticproto.Message) {
 }
 func (x *BatchV1) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *BatchV1) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *BatchV1) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *BatchV1) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *BatchV1) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *BatchV1) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *BatchV1) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -131,9 +141,6 @@ func (x *BatchV1) ProtoSize(o staticproto.MarshalOptions) int {
 		n += wire.SizeVarint(uint64(item))
 	}
 	return n
-}
-func (x *BatchV1) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
 }
 func (x *BatchV1) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
@@ -159,15 +166,6 @@ func (x *BatchV1) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, 
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *BatchV1) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *BatchV1) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *BatchV1) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
-}
 func (x *BatchV1) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
@@ -183,7 +181,8 @@ func (x *BatchV1) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error
 			if d.Type != 0 {
 				break
 			}
-			x.SetSequence(uint64(d.Bits))
+			v := uint64(d.Bits)
+			x.Sequence = &v
 			continue
 		case 2:
 			if d.Type != 2 {
@@ -429,6 +428,16 @@ func (x *Batch) ProtoMerge(src staticproto.Message) {
 }
 func (x *Batch) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Batch) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Batch) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Batch) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *Batch) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -471,9 +480,6 @@ func (x *Batch) ProtoSize(o staticproto.MarshalOptions) int {
 		n += wire.SizeBytes(len(x.Metadata))
 	}
 	return n
-}
-func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
 }
 func (x *Batch) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
@@ -555,15 +561,6 @@ func (x *Batch) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, er
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Batch) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *Batch) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
-}
 func (x *Batch) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
@@ -579,7 +576,8 @@ func (x *Batch) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 			if d.Type != 0 {
 				break
 			}
-			x.SetSequence(uint64(d.Bits))
+			v := uint64(d.Bits)
+			x.Sequence = &v
 			continue
 		case 2:
 			if d.Type != 2 {
@@ -645,7 +643,11 @@ func (x *Batch) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 			if d.Type != 2 {
 				break
 			}
-			x.SetMetadata(append([]byte{}, d.Bytes...))
+			v := append([]byte{}, d.Bytes...)
+			if v == nil {
+				v = []byte{}
+			}
+			x.Metadata = v
 			continue
 		}
 		if !o.DiscardUnknown {

@@ -178,6 +178,16 @@ func (x *Timestamp) ProtoMerge(src staticproto.Message) {
 }
 func (x *Timestamp) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Timestamp) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Timestamp) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Timestamp) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
+
+// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
+func (x *Timestamp) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Timestamp) CheckInitialized() error { return staticproto.CheckInitialized(x) }
 func (x *Timestamp) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
@@ -193,9 +203,6 @@ func (x *Timestamp) ProtoSize(o staticproto.MarshalOptions) int {
 	}
 	return n
 }
-func (x *Timestamp) MarshalAppend(b []byte) ([]byte, error) {
-	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
-}
 func (x *Timestamp) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
@@ -207,15 +214,6 @@ func (x *Timestamp) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte
 		b = staticproto.AppendVarint(b, 2, uint64(x.Nanos))
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
-}
-func (x *Timestamp) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
-
-// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
-func (x *Timestamp) UnmarshalMerge(b []byte, depth int) error {
-	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
-}
-func (x *Timestamp) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
 }
 func (x *Timestamp) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
@@ -232,13 +230,15 @@ func (x *Timestamp) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) err
 			if d.Type != 0 {
 				break
 			}
-			x.SetSeconds(int64(d.Bits))
+			v := int64(d.Bits)
+			x.Seconds = v
 			continue
 		case 2:
 			if d.Type != 0 {
 				break
 			}
-			x.SetNanos(int32(d.Bits))
+			v := int32(d.Bits)
+			x.Nanos = v
 			continue
 		}
 		if !o.DiscardUnknown {

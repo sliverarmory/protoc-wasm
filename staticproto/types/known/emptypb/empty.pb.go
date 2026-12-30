@@ -55,21 +55,8 @@ func (x *Empty) ProtoMerge(src staticproto.Message) {
 }
 func (x *Empty) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
 func (x *Empty) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
-func (x *Empty) ProtoSize(o staticproto.MarshalOptions) int {
-	if x == nil {
-		return 0
-	}
-	n := len(x.unknownFields)
-	return n
-}
 func (x *Empty) MarshalAppend(b []byte) ([]byte, error) {
 	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
-}
-func (x *Empty) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
-	if x == nil {
-		return b, nil
-	}
-	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
 func (x *Empty) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
@@ -77,8 +64,19 @@ func (x *Empty) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 func (x *Empty) UnmarshalMerge(b []byte, depth int) error {
 	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
 }
-func (x *Empty) CheckInitialized() error {
-	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+func (x *Empty) CheckInitialized() error { return staticproto.CheckInitialized(x) }
+func (x *Empty) ProtoSize(o staticproto.MarshalOptions) int {
+	if x == nil {
+		return 0
+	}
+	n := len(x.unknownFields)
+	return n
+}
+func (x *Empty) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
+	if x == nil {
+		return b, nil
+	}
+	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
 func (x *Empty) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {

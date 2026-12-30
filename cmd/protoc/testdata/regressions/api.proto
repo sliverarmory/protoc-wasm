@@ -19,3 +19,74 @@ message Collision {
   uint64 size = 2;
   bytes marshal_append = 3;
 }
+
+// Size is a public schema field in Sliver's FileInfo and DNSMessage messages.
+message FileInfo {
+  string name = 1;
+  uint64 size = 2;
+}
+
+message DNSMessage {
+  uint64 size = 1;
+  bytes data = 2;
+}
+
+// Identical layouts exercise the shared-codec forwarding path too.
+message SizeOnly { uint64 size = 1; }
+message SizeOnlyCopy { uint64 size = 1; }
+
+message ConvenienceNames {
+  uint64 size = 1;
+  bytes marshal_append = 2;
+  bytes unmarshal_merge = 3;
+  bool check_initialized = 4;
+  bytes get_unknown = 5;
+  bytes set_unknown = 6;
+  // These names already receive underscores in upstream Go generation.
+  string marshal = 7;
+  string unmarshal = 8;
+  string reset = 9;
+  string string = 10;
+  uint64 proto_extensions = 11; // No extension ranges, so this is not a hook.
+}
+
+message SetterNames {
+  string name = 1;
+  string set_name = 2;
+  optional uint32 count = 3;
+  bool has_count = 4;
+  bool clear_count = 5;
+  optional bytes payload = 6;
+  string set_payload = 7;
+  oneof body {
+    regressions.child.Detail detail = 8;
+    bytes raw = 9;
+  }
+  string set_detail = 10;
+  string set_raw = 11;
+  bool has_body = 12;
+  bool clear_body = 13;
+  bool has_detail = 14;
+  bool clear_detail = 15;
+}
+
+// A real oneof's storage member has the same priority as an ordinary field.
+message OneofNames {
+  string value = 1;
+  optional uint32 count = 2;
+  oneof set_value { string text = 3; }
+  oneof has_count { uint32 number = 4; }
+  oneof clear_count { bool flag = 5; }
+  oneof size { bytes data = 6; }
+  oneof marshal_append { bytes payload = 7; }
+}
+
+// Case storage lives on the wrapper, so it need not suppress message methods.
+message CaseNames {
+  oneof value {
+    uint64 size = 1;
+    bytes marshal_append = 2;
+    string check_initialized = 3;
+    uint64 proto_size = 4;
+  }
+}

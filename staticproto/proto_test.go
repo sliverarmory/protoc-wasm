@@ -136,3 +136,49 @@ func TestFrameLimitsAgainstUpstream(t *testing.T) {
 		}
 	}
 }
+
+// Shadow optional conveniences with fields: Message and all package-level
+// operations must work using codec hooks alone.
+type hooksOnly struct {
+	*wrapperspb.BytesValue
+	Size, MarshalAppend, Unmarshal, CheckInitialized int
+
+	sized    staticproto.MarshalOptions
+	checked  staticproto.UnmarshalOptions
+	capacity int
+}
+
+func (m *hooksOnly) ProtoSize(o staticproto.MarshalOptions) int {
+	m.sized = o
+	return m.BytesValue.ProtoSize(o)
+}
+
+func (m *hooksOnly) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
+	m.capacity = cap(b)
+	return m.BytesValue.ProtoMarshal(b, o)
+}
+
+func (m *hooksOnly) ProtoCheck(o staticproto.UnmarshalOptions) error {
+	m.checked = o
+	return m.BytesValue.ProtoCheck(o)
+}
+
+func TestCodecHooksOnly(t *testing.T) {
+	m := &hooksOnly{BytesValue: wrapperspb.Bytes([]byte("payload")), Size: 99}
+	var message staticproto.Message = m
+	opts := staticproto.MarshalOptions{Deterministic: true, AllowPartial: true}
+	b, err := opts.Marshal(message)
+	if err != nil || !m.sized.Deterministic || !m.sized.AllowPartial || m.capacity != len(b) {
+		t.Fatalf("marshal did not size with caller options: %x, %v, %+v, capacity %d", b, err, m.sized, m.capacity)
+	}
+	if err := staticproto.CheckInitialized(message); err != nil || m.checked.RecursionLimit != staticproto.RecursionLimit {
+		t.Fatalf("initialization did not use codec hook: %+v, %v", m.checked, err)
+	}
+	if err := staticproto.Unmarshal(b, message); err != nil || string(m.Value) != "payload" {
+		t.Fatalf("unmarshal using hooks: %q, %v", m.Value, err)
+	}
+	staticproto.Reset(message)
+	if m.Value != nil || staticproto.Size(message) != 0 {
+		t.Fatal("reset using hooks")
+	}
+}
