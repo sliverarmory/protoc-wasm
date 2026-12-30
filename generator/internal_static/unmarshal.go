@@ -1,8 +1,6 @@
 package internal_static
 
 import (
-	"strconv"
-
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/internal/strs"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -12,16 +10,17 @@ import (
 // occurrences of a singular submessage can supply different required fields.
 func (c codec) unmarshal(m *protogen.Message) {
 	name := m.GoIdent.GoName
-	c.P("func (x *", name, ") Unmarshal(b []byte) error {")
-	c.P("if x==nil {return ", c.rt("ErrNil"), "}")
-	c.P("x.Reset()")
-	c.P("if err:=x.UnmarshalMerge(b,", c.rt("RecursionLimit"), "); err!=nil {return err}")
-	c.P("return x.CheckInitialized()")
-	c.P("}")
-	c.P("// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.")
-	c.P("func (x *", name, ") UnmarshalMerge(b []byte, depth int) error {")
-	c.P("if x==nil {return ", c.rt("ErrNil"), "}")
-	c.P("if depth<=0 {return ", c.rt("ErrDepth"), "}")
+	opts := c.rt("UnmarshalOptions")
+	if m.Desc != nil {
+		c.P("func (x *", name, ") Unmarshal(b []byte) error {return ", c.rt("Unmarshal"), "(b,x)}")
+		c.P("// UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.")
+		c.P("func (x *", name, ") UnmarshalMerge(b []byte,depth int)error{return x.ProtoUnmarshal(b,", opts, "{RecursionLimit:depth})}")
+		c.P("func (x *", name, ") CheckInitialized()error{return x.ProtoCheck(", opts, "{RecursionLimit:", c.rt("RecursionLimit"), "})}")
+	}
+	c.P("func (x *", name, ") ProtoUnmarshal(b []byte,o ", opts, ")error{")
+	c.P("if x==nil{return ", c.rt("ErrNil"), "}")
+	c.P("if o.RecursionLimit<=0{return ", c.rt("ErrDepth"), "}")
+	c.P("o.RecursionLimit--")
 	c.P("d:=", c.rt("Decoder"), "{Rest:b}")
 	c.P("for d.Next(){")
 	if len(m.Fields) > 0 {
@@ -33,22 +32,28 @@ func (c codec) unmarshal(m *protogen.Message) {
 		}
 		c.P("}")
 	}
+	c.P("if !o.DiscardUnknown {")
 	c.P("x.unknownFields=", c.rt("AppendUnknown"), "(x.unknownFields,d.Raw)")
+	if extendable(m) {
+		c.P("}else if err:=o.KeepExtension(x,&d);err!=nil{return err")
+	}
+	c.P("}")
 	c.P("}")
 	c.P("return d.Err")
 	c.P("}")
-	c.P("func (x *", name, ") CheckInitialized() error {")
+	c.P("func (x *", name, ") ProtoCheck(o ", opts, ") error {")
+
 	// A scalar-only message with no required fields always passes, even
 	// for a nil receiver. Leave just a return so the compiler can inline it.
 	for _, f := range m.Fields {
-		if f.Desc.Cardinality() == protoreflect.Required || f.Message != nil {
-			c.P("if x==nil {return ", c.nilError(m), "}")
+		if extendable(m) || f.Desc.Cardinality() == protoreflect.Required || f.Message != nil {
+			c.checkNil(m, "")
 			break
 		}
 	}
 	for _, f := range m.Fields {
 		if f.Desc.Cardinality() == protoreflect.Required {
-			c.P("if x.", f.GoName, "==nil {return ", c.rt("Missing"), "(", strconv.Quote(string(f.Desc.FullName())), ")}")
+			c.P("if !o.AllowPartial && x.", storage(f), "==nil {return ", c.rt("Missing"), "(", f.Desc.Number(), ")}")
 		}
 		child := f.Message
 		if f.Desc.IsMap() {
@@ -58,17 +63,21 @@ func (c codec) unmarshal(m *protogen.Message) {
 			continue
 		}
 		if f.Desc.IsList() || f.Desc.IsMap() {
-			c.P("for _, child:=range x.", f.GoName, " { if err:=child.CheckInitialized();err!=nil{return err} }")
+			c.P("for _, child:=range x.", storage(f), " { if err:=child.ProtoCheck(o.Child());err!=nil{return err} }")
 		} else {
-			c.P("if child:=x.Get", f.GoName, "(); child!=nil { if err:=child.CheckInitialized();err!=nil{return err} }")
+			c.P("if child:=x.Get", accessor(f), "(); child!=nil { if err:=child.ProtoCheck(o.Child());err!=nil{return err} }")
 		}
 	}
-	c.P("return nil")
+	if extendable(m) {
+		c.P("return o.CheckExtensions(x)")
+	} else {
+		c.P("return nil")
+	}
 	c.P("}")
 }
 
 func (c codec) decodeField(f *protogen.Field) {
-	dst := "x." + f.GoName
+	dst := "x." + storage(f)
 	// Readers accept both representations, independent of the writer's preference.
 	if f.Desc.IsList() && packable(f) {
 		t := wireType(f)
@@ -88,7 +97,7 @@ func (c codec) decodeField(f *protogen.Field) {
 			c.mergeChild("item", "d.Bytes")
 			c.P(dst, "=append(", dst, ",item)")
 		case realOneof(f):
-			c.P("child:=x.Get", f.GoName, "(); if child==nil { child=new(", f.Message.GoIdent, "); x.Set", f.GoName, "(child) }")
+			c.P("child:=x.Get", accessor(f), "(); if child==nil { child=new(", f.Message.GoIdent, "); x.Set", accessor(f), "(child) }")
 			c.mergeChild("child", "d.Bytes")
 		default:
 			c.P("if ", dst, "==nil {", dst, "=new(", f.Message.GoIdent, ")}")
@@ -99,13 +108,13 @@ func (c codec) decodeField(f *protogen.Field) {
 		if f.Desc.IsList() {
 			c.P(dst, "=append(", dst, ",", v, ")")
 		} else {
-			c.P("x.Set", f.GoName, "(", v, ")")
+			c.P("x.Set", accessor(f), "(", v, ")")
 		}
 	}
 }
 
 func (c codec) mergeChild(dst, b string) {
-	c.P("if err:=", dst, ".UnmarshalMerge(", b, ",depth-1); err!=nil {return err}")
+	c.P("if err:=", dst, ".ProtoUnmarshal(", b, ",o); err!=nil {return err}")
 }
 
 func (c codec) decodeMap(f *protogen.Field, dst string) {

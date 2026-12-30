@@ -115,3 +115,24 @@ func FuzzValueRoundTrip(f *testing.F) {
 		}
 	})
 }
+
+func TestFrameLimitsAgainstUpstream(t *testing.T) {
+	data := bytes.Repeat([]byte("record"), 713000)
+	var ref, encoded bytes.Buffer
+	upstream := upwrappers.Bytes(data)
+	if _, err := protodelim.MarshalTo(&ref, upstream); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := (staticproto.MarshalOptions{Deterministic: true}).MarshalTo(&encoded, wrapperspb.Bytes(data)); err != nil || !bytes.Equal(encoded.Bytes(), ref.Bytes()) {
+		t.Fatalf("write: %v", err)
+	}
+	size := int64(proto.Size(upstream))
+	for _, limit := range []int64{0, 1, size - 1, size, size + 1, -1} {
+		want, got := new(upwrappers.BytesValue), new(wrapperspb.BytesValue)
+		upErr := protodelim.UnmarshalOptions{MaxSize: limit}.UnmarshalFrom(bytes.NewReader(ref.Bytes()), want)
+		err := staticproto.UnmarshalOptions{MaxSize: limit}.UnmarshalFrom(bytes.NewReader(encoded.Bytes()), got)
+		if (err == nil) != (upErr == nil) || !bytes.Equal(want.Value, got.Value) || (err != nil && !errors.Is(err, staticproto.ErrFrameSize)) {
+			t.Fatalf("limit %d: upstream %v, static %v", limit, upErr, err)
+		}
+	}
+}

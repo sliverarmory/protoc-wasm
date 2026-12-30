@@ -35,11 +35,11 @@ func TestWireCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	stamp := time.Unix(-1, 999999999)
-	packed, err := anypb.New(timestamppb.New(stamp))
+	upPacked, err := upany.New(uptime.New(stamp))
 	if err != nil {
 		t.Fatal(err)
 	}
-	upPacked, err := upany.New(uptime.New(stamp))
+	packed, err := anypb.New(upPacked.GetTypeUrl(), timestamppb.New(stamp))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,10 +57,7 @@ func TestWireCompatibility(t *testing.T) {
 		{wrapperspb.UInt64(math.MaxUint64), upwrappers.UInt64(math.MaxUint64)},
 		{wrapperspb.Bytes([]byte{0, 0xff}), upwrappers.Bytes([]byte{0, 0xff})},
 	} {
-		t.Run(tc.static.StaticName(), func(t *testing.T) {
-			if tc.static.StaticName() != string(proto.MessageName(tc.upstream)) {
-				t.Fatalf("mismatched protobuf name: %s", proto.MessageName(tc.upstream))
-			}
+		t.Run(string(proto.MessageName(tc.upstream)), func(t *testing.T) {
 			data, err := staticproto.Marshal(tc.static)
 			if err != nil || len(data) != staticproto.Size(tc.static) {
 				t.Fatalf("static marshal: %v, size = %d, encoded %d", err, staticproto.Size(tc.static), len(data))
@@ -73,29 +70,56 @@ func TestWireCompatibility(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got := reflect.New(reflect.TypeOf(tc.static).Elem()).Interface().(staticproto.Message)
-			if err := staticproto.Unmarshal(data, got); err != nil || !reflect.DeepEqual(got, tc.static) {
+			got := tc.static.ProtoNew()
+			if err := staticproto.Unmarshal(data, got); err != nil || !staticproto.Equal(got, tc.static) {
 				t.Fatalf("upstream to static: %v, got %v, want %v", err, got, tc.static)
 			}
 		})
 	}
 }
 
+type namedValue struct {
+	*wrapperspb.StringValue
+	name string
+}
+
+func (v namedValue) StaticName() string { return v.name }
+
+func TestCallerSuppliedNames(t *testing.T) {
+	m := wrapperspb.String("hello")
+	if got := staticproto.MessageName(m); got != "" {
+		t.Fatalf("unexpected embedded name %q", got)
+	}
+	name := string(proto.MessageName(new(upwrappers.StringValue)))
+	if got := staticproto.MessageName(namedValue{m, name}); got != name {
+		t.Fatalf("caller name %q, want %q", got, name)
+	}
+	for _, url := range []string{"", name, "prefix/"} {
+		if _, err := anypb.New(url, m); err == nil {
+			t.Errorf("accepted invalid type URL %q", url)
+		}
+	}
+}
+
 func TestUnpack(t *testing.T) {
-	a, err := anypb.New(wrapperspb.String("hello"))
+	ref, err := upany.New(upwrappers.String("hello"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := a.UnmarshalTo(new(wrapperspb.BytesValue)); err == nil {
+	a, err := anypb.New(ref.TypeUrl, wrapperspb.String("hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.UnmarshalTo(string(proto.MessageName(new(upwrappers.BytesValue))), new(wrapperspb.BytesValue)); err == nil {
 		t.Fatal("accepted a mismatched destination with the same wire shape")
 	}
 	dst := new(wrapperspb.StringValue)
 	a.TypeUrl = "prefixgoogle.protobuf.StringValue"
-	if a.MessageIs(dst) {
+	if a.MessageIs(ref.TypeUrl) {
 		t.Fatal("matched a partial type name")
 	}
 	a.TypeUrl = "custom.example/types/google.protobuf.StringValue"
-	if err := a.UnmarshalTo(dst); err != nil || dst.Value != "hello" {
+	if err := a.UnmarshalTo(ref.TypeUrl, dst); err != nil || dst.Value != "hello" {
 		t.Fatalf("unpack with custom prefix: %q, %v", dst.Value, err)
 	}
 }

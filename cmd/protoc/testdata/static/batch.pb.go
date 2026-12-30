@@ -4,10 +4,11 @@
 package compat
 
 import (
+	bytes "bytes"
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
 	anypb "github.com/sliverarmory/protoc-wasm/staticproto/types/known/anypb"
 	timestamppb "github.com/sliverarmory/protoc-wasm/staticproto/types/known/timestamppb"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 )
 
 // The old schema knows only the first three fields and sends unpacked samples.
@@ -18,15 +19,16 @@ type BatchV1 struct {
 	unknownFields []byte
 }
 
-func (*BatchV1) StaticName() string { return "compat.BatchV1" }
-func (x *BatchV1) Reset()           { *x = BatchV1{} }
-func (x *BatchV1) GetUnknown() []byte {
+func (x *BatchV1) Reset() { *x = BatchV1{} }
+func (x *BatchV1) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *BatchV1) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *BatchV1) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *BatchV1) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *BatchV1) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *BatchV1) GetSequence() uint64 {
 	if x != nil && x.Sequence != nil {
 		return *x.Sequence
@@ -56,39 +58,96 @@ func (x *BatchV1) GetSamples() []uint64 {
 func (x *BatchV1) SetSamples(v []uint64) {
 	x.Samples = v
 }
+func (*BatchV1) ProtoNew() staticproto.Message { return new(BatchV1) }
+func (x *BatchV1) ProtoValid() bool            { return x != nil }
+func (x *BatchV1) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*BatchV1)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if (x.Sequence == nil) != (y.Sequence == nil) || x.Sequence != nil && !(*x.Sequence == *y.Sequence) {
+		return false
+	}
+	if len(x.Records) != len(y.Records) {
+		return false
+	}
+	for i, a := range x.Records {
+		if !(staticproto.EqualElement(a, y.Records[i])) {
+			return false
+		}
+	}
+	if len(x.Samples) != len(y.Samples) {
+		return false
+	}
+	for i, a := range x.Samples {
+		if !(a == y.Samples[i]) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *BatchV1) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*BatchV1)
+	if y == nil {
+		return
+	}
+	if y.Sequence != nil {
+		x.Sequence = staticproto.Ptr(*y.Sequence)
+	}
+	for _, v := range y.Records {
+		child := new(Record)
+		child.ProtoMerge(v)
+		x.Records = append(x.Records, child)
+	}
+	x.Samples = append(x.Samples, y.Samples...)
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *BatchV1) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *BatchV1) Size() int {
+func (x *BatchV1) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *BatchV1) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Sequence != nil {
 		n += 1
-		n += protowire.SizeVarint(uint64(*x.Sequence))
+		n += wire.SizeVarint(uint64(*x.Sequence))
 	}
 	for _, item := range x.Records {
 		n += 1
-		n += protowire.SizeBytes(item.Size())
+		n += wire.SizeBytes(item.ProtoSize(o))
 	}
 	for _, item := range x.Samples {
 		n += 1
-		n += protowire.SizeVarint(uint64(item))
+		n += wire.SizeVarint(uint64(item))
 	}
 	return n
 }
 func (x *BatchV1) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *BatchV1) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Sequence != nil {
-		b = staticproto.AppendVarint(b, "\b", uint64(*x.Sequence))
+		b = staticproto.AppendVarint(b, 1, uint64(*x.Sequence))
 	}
 	for _, item := range x.Records {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = item.MarshalAppend(b)
+			b, err = item.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -96,29 +155,27 @@ func (x *BatchV1) MarshalAppend(b []byte) ([]byte, error) {
 		}
 	}
 	for _, item := range x.Samples {
-		b = staticproto.AppendVarint(b, "\x18", uint64(item))
+		b = staticproto.AppendVarint(b, 3, uint64(item))
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *BatchV1) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *BatchV1) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *BatchV1) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *BatchV1) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *BatchV1) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -133,28 +190,30 @@ func (x *BatchV1) UnmarshalMerge(b []byte, depth int) error {
 				break
 			}
 			item := new(Record)
-			if err := item.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := item.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			x.Records = append(x.Records, item)
 			continue
 		case 3:
-			if d.Type != 0 && d.Type != protowire.BytesType {
+			if d.Type != 0 && d.Type != wire.BytesType {
 				break
 			}
 			x.Samples = staticproto.AppendScalars(x.Samples, &d, 0, func(bits uint64) uint64 { return uint64(bits) })
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *BatchV1) CheckInitialized() error {
+func (x *BatchV1) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Records {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -173,15 +232,16 @@ type Batch struct {
 	unknownFields []byte
 }
 
-func (*Batch) StaticName() string { return "compat.Batch" }
-func (x *Batch) Reset()           { *x = Batch{} }
-func (x *Batch) GetUnknown() []byte {
+func (x *Batch) Reset() { *x = Batch{} }
+func (x *Batch) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Batch) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Batch) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Batch) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Batch) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Batch) GetSequence() uint64 {
 	if x != nil && x.Sequence != nil {
 		return *x.Sequence
@@ -267,65 +327,167 @@ func (x *Batch) SetMetadata(v []byte) {
 	}
 	x.Metadata = v
 }
-func (x *Batch) HasMetadata() bool        { return x != nil && x.Metadata != nil }
-func (x *Batch) ClearMetadata()           { x.Metadata = nil }
+func (x *Batch) HasMetadata() bool           { return x != nil && x.Metadata != nil }
+func (x *Batch) ClearMetadata()              { x.Metadata = nil }
+func (*Batch) ProtoNew() staticproto.Message { return new(Batch) }
+func (x *Batch) ProtoValid() bool            { return x != nil }
+func (x *Batch) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Batch)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if (x.Sequence == nil) != (y.Sequence == nil) || x.Sequence != nil && !(*x.Sequence == *y.Sequence) {
+		return false
+	}
+	if len(x.Records) != len(y.Records) {
+		return false
+	}
+	for i, a := range x.Records {
+		if !(staticproto.EqualElement(a, y.Records[i])) {
+			return false
+		}
+	}
+	if len(x.Samples) != len(y.Samples) {
+		return false
+	}
+	for i, a := range x.Samples {
+		if !(a == y.Samples[i]) {
+			return false
+		}
+	}
+	if !(x.Source.ProtoEqual(y.Source)) {
+		return false
+	}
+	if !(x.Created.ProtoEqual(y.Created)) {
+		return false
+	}
+	if !(x.Route.ProtoEqual(y.Route)) {
+		return false
+	}
+	if !(x.Attachment.ProtoEqual(y.Attachment)) {
+		return false
+	}
+	if (x.Metadata == nil) != (y.Metadata == nil) {
+		return false
+	}
+	if !(bytes.Equal(x.Metadata, y.Metadata)) {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Batch) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Batch)
+	if y == nil {
+		return
+	}
+	if y.Sequence != nil {
+		x.Sequence = staticproto.Ptr(*y.Sequence)
+	}
+	for _, v := range y.Records {
+		child := new(Record)
+		child.ProtoMerge(v)
+		x.Records = append(x.Records, child)
+	}
+	x.Samples = append(x.Samples, y.Samples...)
+	if y.Source != nil {
+		if x.Source == nil {
+			x.Source = new(Legacy)
+		}
+		x.Source.ProtoMerge(y.Source)
+	}
+	if y.Created != nil {
+		if x.Created == nil {
+			x.Created = new(timestamppb.Timestamp)
+		}
+		x.Created.ProtoMerge(y.Created)
+	}
+	if y.Route != nil {
+		if x.Route == nil {
+			x.Route = new(Route)
+		}
+		x.Route.ProtoMerge(y.Route)
+	}
+	if y.Attachment != nil {
+		if x.Attachment == nil {
+			x.Attachment = new(anypb.Any)
+		}
+		x.Attachment.ProtoMerge(y.Attachment)
+	}
+	if y.Metadata != nil {
+		x.Metadata = append([]byte{}, y.Metadata...)
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Batch) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Batch) Size() int {
+func (x *Batch) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Batch) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Sequence != nil {
 		n += 1
-		n += protowire.SizeVarint(uint64(*x.Sequence))
+		n += wire.SizeVarint(uint64(*x.Sequence))
 	}
 	for _, item := range x.Records {
 		n += 1
-		n += protowire.SizeBytes(item.Size())
+		n += wire.SizeBytes(item.ProtoSize(o))
 	}
 	if len(x.Samples) > 0 {
 		n += 1
 		before := n
 		for _, item := range x.Samples {
-			n += protowire.SizeVarint(uint64(item))
+			n += wire.SizeVarint(uint64(item))
 		}
-		n += protowire.SizeVarint(uint64(n - before))
+		n += wire.SizeVarint(uint64(n - before))
 	}
 	if x.Source != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Source.Size())
+		n += wire.SizeBytes(x.Source.ProtoSize(o))
 	}
 	if x.Created != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Created.Size())
+		n += wire.SizeBytes(x.Created.ProtoSize(o))
 	}
 	if x.Route != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Route.Size())
+		n += wire.SizeBytes(x.Route.ProtoSize(o))
 	}
 	if x.Attachment != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Attachment.Size())
+		n += wire.SizeBytes(x.Attachment.ProtoSize(o))
 	}
 	if x.Metadata != nil {
 		n += 3
-		n += protowire.SizeBytes(len(x.Metadata))
+		n += wire.SizeBytes(len(x.Metadata))
 	}
 	return n
 }
 func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Batch) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Sequence != nil {
-		b = staticproto.AppendVarint(b, "\b", uint64(*x.Sequence))
+		b = staticproto.AppendVarint(b, 1, uint64(*x.Sequence))
 	}
 	for _, item := range x.Records {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = item.MarshalAppend(b)
+			b, err = item.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -334,18 +496,18 @@ func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	if len(x.Samples) > 0 {
 		var start int
-		b, start = staticproto.StartBytes(b, "\x1a")
+		b, start = staticproto.StartBytes(b, 3)
 		for _, item := range x.Samples {
-			b = staticproto.AppendVarint(b, "", uint64(item))
+			b = staticproto.AppendVarint(b, 0, uint64(item))
 		}
 		b = staticproto.FinishBytes(b, start)
 	}
 	if x.Source != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\"")
+			b, start = staticproto.StartBytes(b, 4)
 			var err error
-			b, err = x.Source.MarshalAppend(b)
+			b, err = x.Source.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -355,9 +517,9 @@ func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
 	if x.Created != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "*")
+			b, start = staticproto.StartBytes(b, 5)
 			var err error
-			b, err = x.Created.MarshalAppend(b)
+			b, err = x.Created.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -367,9 +529,9 @@ func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
 	if x.Route != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "2")
+			b, start = staticproto.StartBytes(b, 6)
 			var err error
-			b, err = x.Route.MarshalAppend(b)
+			b, err = x.Route.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -379,9 +541,9 @@ func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
 	if x.Attachment != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, ":")
+			b, start = staticproto.StartBytes(b, 7)
 			var err error
-			b, err = x.Attachment.MarshalAppend(b)
+			b, err = x.Attachment.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -389,29 +551,27 @@ func (x *Batch) MarshalAppend(b []byte) ([]byte, error) {
 		}
 	}
 	if x.Metadata != nil {
-		b = staticproto.AppendBytes(b, "\x82\x80\x01", x.Metadata)
+		b = staticproto.AppendBytes(b, 2048, x.Metadata)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Batch) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Batch) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Batch) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Batch) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -426,13 +586,13 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 				break
 			}
 			item := new(Record)
-			if err := item.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := item.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			x.Records = append(x.Records, item)
 			continue
 		case 3:
-			if d.Type != 0 && d.Type != protowire.BytesType {
+			if d.Type != 0 && d.Type != wire.BytesType {
 				break
 			}
 			x.Samples = staticproto.AppendScalars(x.Samples, &d, 0, func(bits uint64) uint64 { return uint64(bits) })
@@ -444,7 +604,7 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 			if x.Source == nil {
 				x.Source = new(Legacy)
 			}
-			if err := x.Source.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Source.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -455,7 +615,7 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 			if x.Created == nil {
 				x.Created = new(timestamppb.Timestamp)
 			}
-			if err := x.Created.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Created.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -466,7 +626,7 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 			if x.Route == nil {
 				x.Route = new(Route)
 			}
-			if err := x.Route.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Route.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -477,7 +637,7 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 			if x.Attachment == nil {
 				x.Attachment = new(anypb.Any)
 			}
-			if err := x.Attachment.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Attachment.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -488,36 +648,38 @@ func (x *Batch) UnmarshalMerge(b []byte, depth int) error {
 			x.SetMetadata(append([]byte{}, d.Bytes...))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Batch) CheckInitialized() error {
+func (x *Batch) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Records {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetSource(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetCreated(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetRoute(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetAttachment(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}

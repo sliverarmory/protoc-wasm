@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package regressions.options;
+
+// Deliberately declare fields out of tag order and put the oneof before
+// the packed field. A deterministic encoder must also sort nested maps.
+message Node {
+  map<string, Node> children = 9;
+  oneof body {
+    Node detail = 1;
+    bytes payload = 2;
+  }
+  map<int32, bytes> signed = 6;
+  repeated sint64 samples = 4 [packed = true];
+  map<uint64, string> unsigned = 5;
+  map<bool, string> flags = 8;
+  optional int32 revision = 3;
+  repeated bytes pieces = 7;
+  Node next = 10;
+  string label = 11;
+  double score = 12;
+  repeated Node history = 13;
+}
+
+// Serialize this independently to supply valid unknown fields to a Node
+// or an extension container without depending on literal wire encodings.
+message Future {
+  bytes tail = 90;
+  int64 version = 91;
+}

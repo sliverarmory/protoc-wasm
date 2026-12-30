@@ -1,10 +1,11 @@
 package internal_static
 
 import (
-	"strconv"
+	"slices"
 
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/internal/order"
 	"google.golang.org/protobuf/internal/strs"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
@@ -28,37 +29,60 @@ func wireType(f *protogen.Field) protowire.Type {
 func (c codec) marshal(m *protogen.Message) {
 	name := m.GoIdent.GoName
 	c.P("func (x *", name, ") Marshal() ([]byte,error) { return ", c.rt("Marshal"), "(x) }")
-	c.P("func (x *", name, ") Size() int {")
+	c.P("func (x *", name, ") Size() int {return x.ProtoSize(", c.rt("MarshalOptions"), "{})}")
+	c.P("func (x *", name, ") ProtoSize(o ", c.rt("MarshalOptions"), ") int {")
 	c.P("if x == nil { return 0 }")
-	c.P("n := len(x.unknownFields)")
+	if extendable(m) {
+		c.P("n := o.ExtensionSize(x)")
+	} else {
+		c.P("n := len(x.unknownFields)")
+	}
 	w := writer{codec: c, sizing: true}
 	for _, f := range m.Fields {
 		w.field(f)
 	}
 	c.P("return n")
 	c.P("}")
-	c.P("func (x *", name, ") MarshalAppend(b []byte) ([]byte,error) {")
-	c.P("if x == nil { return b,", c.nilError(m), " }")
+	c.P("func (x *", name, ") MarshalAppend(b []byte)([]byte,error){return x.ProtoMarshal(b,", c.rt("MarshalOptions"), "{})}")
+	c.P("func (x *", name, ") ProtoMarshal(b []byte,o ", c.rt("MarshalOptions"), ")([]byte,error){")
+	c.checkNil(m, "b,")
+	unknown := "x.unknownFields"
+	if extendable(m) {
+		c.P("b,raw,err:=o.AppendExtensions(b,x);if err!=nil{return b,err}")
+		unknown = "raw"
+	}
 	w.sizing = false
-	for _, f := range m.Fields {
+	// Match upstream's extension, ordinary field, real oneof, unknown order.
+	fields := slices.Clone(m.Fields)
+	slices.SortFunc(fields, func(a, b *protogen.Field) int {
+		if order.LegacyFieldOrder(a.Desc, b.Desc) {
+			return -1
+		}
+		if order.LegacyFieldOrder(b.Desc, a.Desc) {
+			return 1
+		}
+		return 0
+	})
+	for _, f := range fields {
 		if f.Desc.Cardinality() == protoreflect.Required {
-			c.P("if x.", f.GoName, " == nil { return b,", c.rt("Missing"), "(", strconv.Quote(string(f.Desc.FullName())), ") }")
+			c.P("if !o.AllowPartial && x.", storage(f), "==nil{return b,", c.rt("Missing"), "(", f.Desc.Number(), ")}")
 		}
 		w.field(f)
 	}
-	c.P("return ", c.rt("AppendUnknown"), "(b, x.unknownFields),nil")
+	c.P("return ", c.rt("AppendUnknown"), "(b,", unknown, "),nil")
 	c.P("}")
 }
 
 // A nil element in a repeated field or map encodes as an empty message.
 // That representation is only valid if the message has no required fields.
-func (c codec) nilError(m *protogen.Message) string {
+func (c codec) checkNil(m *protogen.Message, prefix string) {
 	for _, f := range m.Fields {
 		if f.Desc.Cardinality() == protoreflect.Required {
-			return c.rt("Missing") + "(" + strconv.Quote(string(f.Desc.FullName())) + ")"
+			c.P("if x==nil && !o.AllowPartial {return ", prefix, c.rt("Missing"), "(", f.Desc.Number(), ")}")
+			break
 		}
 	}
-	return "nil"
+	c.P("if x==nil {return ", prefix, "nil}")
 }
 
 type writer struct {
@@ -83,11 +107,18 @@ func (w writer) present(f *protogen.Field, v string) string {
 }
 
 func (w writer) field(f *protogen.Field) {
-	v := "x." + f.GoName
+	v := "x." + storage(f)
 	switch {
 	case f.Desc.IsMap():
 		key, val := f.Message.Fields[0], f.Message.Fields[1]
-		w.P("for k,v := range ", v, " {")
+		switch {
+		case w.sizing:
+			w.P("for k,v := range ", v, " {")
+		case key.Desc.Kind() == protoreflect.BoolKind:
+			w.P("for k,v:=range ", w.rt("BoolEntries"), "(", v, "){")
+		default:
+			w.P("for k,v:=range ", w.rt("Entries"), "(", v, ",o.Deterministic){")
+		}
 		w.delimited(f, func() {
 			w.single(key, "k", true)
 			w.single(val, "v", true)
@@ -96,8 +127,8 @@ func (w writer) field(f *protogen.Field) {
 	case f.Desc.IsList():
 		w.list(f, v)
 	case realOneof(f):
-		w.P("if one,ok := x.", f.Oneof.GoName, ".(*", f.GoIdent, "); ok && one != nil {")
-		w.single(f, "one."+f.GoName, true)
+		w.P("if one,ok := x.", oneofStorage(f.Oneof), ".(*", f.GoIdent, "); ok && one != nil {")
+		w.single(f, "one."+storage(f), true)
 		w.P("}")
 	default:
 		w.P("if ", w.present(f, v), " {")
@@ -141,14 +172,10 @@ func (w writer) delimited(f *protogen.Field, body func()) {
 		body()
 		w.P("n += ", w.wire("SizeVarint"), "(uint64(n-before))")
 	} else {
-		w.P("var start int; b,start = ", w.rt("StartBytes"), "(b,", tagLiteral(f, protowire.BytesType), ")")
+		w.P("var start int; b,start = ", w.rt("StartBytes"), "(b,", f.Desc.Number(), ")")
 		body()
 		w.P("b = ", w.rt("FinishBytes"), "(b,start)")
 	}
-}
-
-func tagLiteral(f *protogen.Field, t protowire.Type) string {
-	return strconv.Quote(string(protowire.AppendTag(nil, f.Desc.Number(), t)))
 }
 
 func constantSize(f *protogen.Field) int {
@@ -191,17 +218,17 @@ func (w writer) single(f *protogen.Field, v string, tagged bool) {
 		case t == protowire.VarintType:
 			w.P("n += ", w.wire("SizeVarint"), "(", w.varint(f, v), ")")
 		case t == protowire.StartGroupType:
-			w.P("n += ", v, ".Size() + ", protowire.SizeTag(f.Desc.Number()))
+			w.P("n += ", v, ".ProtoSize(o) + ", protowire.SizeTag(f.Desc.Number()))
 		case f.Message != nil:
-			w.P("n += ", w.wire("SizeBytes"), "(", v, ".Size())")
+			w.P("n += ", w.wire("SizeBytes"), "(", v, ".ProtoSize(o))")
 		default:
 			w.P("n += ", w.wire("SizeBytes"), "(len(", v, "))")
 		}
 		return
 	}
-	tag := `""`
+	tag := protowire.Number(0)
 	if tagged {
-		tag = tagLiteral(f, t)
+		tag = f.Desc.Number()
 	}
 	switch t {
 	case protowire.VarintType:
@@ -228,14 +255,14 @@ func (w writer) single(f *protogen.Field, v string, tagged bool) {
 		default:
 			w.P("{")
 			body := func() {
-				w.P("var err error; b,err = ", v, ".MarshalAppend(b); if err != nil { return b,err }")
+				w.P("var err error; b,err = ", v, ".ProtoMarshal(b,o); if err != nil { return b,err }")
 			}
 			if t == protowire.BytesType {
 				w.delimited(f, body)
 			} else {
-				w.P("b = append(b,", tag, "...)")
+				w.P("b = ", w.wire("AppendTag"), "(b,", tag, ",", w.wire("StartGroupType"), ")")
 				body()
-				w.P("b = append(b,", tagLiteral(f, protowire.EndGroupType), "...)")
+				w.P("b = ", w.wire("AppendTag"), "(b,", tag, ",", w.wire("EndGroupType"), ")")
 			}
 			w.P("}")
 		}

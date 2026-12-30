@@ -5,7 +5,7 @@ package fieldmaskpb
 
 import (
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 	utf8 "unicode/utf8"
 )
 
@@ -211,15 +211,16 @@ type FieldMask struct {
 	unknownFields []byte
 }
 
-func (*FieldMask) StaticName() string { return "google.protobuf.FieldMask" }
-func (x *FieldMask) Reset()           { *x = FieldMask{} }
-func (x *FieldMask) GetUnknown() []byte {
+func (x *FieldMask) Reset() { *x = FieldMask{} }
+func (x *FieldMask) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *FieldMask) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *FieldMask) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *FieldMask) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *FieldMask) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *FieldMask) GetPaths() []string {
 	if x != nil {
 		return x.Paths
@@ -229,19 +230,57 @@ func (x *FieldMask) GetPaths() []string {
 func (x *FieldMask) SetPaths(v []string) {
 	x.Paths = v
 }
+func (*FieldMask) ProtoNew() staticproto.Message { return new(FieldMask) }
+func (x *FieldMask) ProtoValid() bool            { return x != nil }
+func (x *FieldMask) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*FieldMask)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if len(x.Paths) != len(y.Paths) {
+		return false
+	}
+	for i, a := range x.Paths {
+		if !(a == y.Paths[i]) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *FieldMask) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*FieldMask)
+	if y == nil {
+		return
+	}
+	x.Paths = append(x.Paths, y.Paths...)
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *FieldMask) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *FieldMask) Size() int {
+func (x *FieldMask) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *FieldMask) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	for _, item := range x.Paths {
 		n += 1
-		n += protowire.SizeBytes(len(item))
+		n += wire.SizeBytes(len(item))
 	}
 	return n
 }
 func (x *FieldMask) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *FieldMask) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
@@ -249,29 +288,27 @@ func (x *FieldMask) MarshalAppend(b []byte) ([]byte, error) {
 		if !utf8.ValidString(item) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "\n", item)
+		b = staticproto.AppendString(b, 1, item)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *FieldMask) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *FieldMask) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *FieldMask) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *FieldMask) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *FieldMask) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -285,10 +322,12 @@ func (x *FieldMask) UnmarshalMerge(b []byte, depth int) error {
 			x.Paths = append(x.Paths, string(d.Bytes))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *FieldMask) CheckInitialized() error {
+func (x *FieldMask) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	return nil
 }

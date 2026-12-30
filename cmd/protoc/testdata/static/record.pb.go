@@ -4,8 +4,9 @@
 package compat
 
 import (
+	bytes "bytes"
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 	math "math"
 	strconv "strconv"
 	utf8 "unicode/utf8"
@@ -31,15 +32,16 @@ type Record struct {
 	unknownFields []byte
 }
 
-func (*Record) StaticName() string { return "compat.Record" }
-func (x *Record) Reset()           { *x = Record{} }
-func (x *Record) GetUnknown() []byte {
+func (x *Record) Reset() { *x = Record{} }
+func (x *Record) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Record) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Record) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Record) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Record) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 
 type isRecord_Destination interface{ isRecord_Destination() }
 type Record_Address struct{ Address string }
@@ -228,23 +230,198 @@ func (x *Record) GetChunks() [][]byte {
 func (x *Record) SetChunks(v [][]byte) {
 	x.Chunks = v
 }
+func (*Record) ProtoNew() staticproto.Message { return new(Record) }
+func (x *Record) ProtoValid() bool            { return x != nil }
+func (x *Record) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Record)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.Count == y.Count) {
+		return false
+	}
+	if !(x.Limit == y.Limit) {
+		return false
+	}
+	if !(x.Delta == y.Delta) {
+		return false
+	}
+	if !(x.Checksum == y.Checksum) {
+		return false
+	}
+	if !(x.Token == y.Token) {
+		return false
+	}
+	if !(staticproto.EqualFloat(float64(x.Ratio), float64(y.Ratio), true)) {
+		return false
+	}
+	if !(staticproto.EqualFloat(float64(x.Distance), float64(y.Distance), true)) {
+		return false
+	}
+	if !(x.Active == y.Active) {
+		return false
+	}
+	if !(x.Name == y.Name) {
+		return false
+	}
+	if !(bytes.Equal(x.Payload, y.Payload)) {
+		return false
+	}
+	if !(x.State == y.State) {
+		return false
+	}
+	if (x.Priority == nil) != (y.Priority == nil) || x.Priority != nil && !(*x.Priority == *y.Priority) {
+		return false
+	}
+	if len(x.Points) != len(y.Points) {
+		return false
+	}
+	for k, a := range x.Points {
+		b, ok := y.Points[k]
+		if !ok || !(staticproto.EqualElement(a, b)) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Destination.(*Record_Address)
+		b, _ := y.Destination.(*Record_Address)
+		if (a == nil) != (b == nil) || a != nil && !(a.Address == b.Address) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Destination.(*Record_Location)
+		b, _ := y.Destination.(*Record_Location)
+		if (a == nil) != (b == nil) || a != nil && !(staticproto.EqualElement(a.Location, b.Location)) {
+			return false
+		}
+	}
+	if len(x.Calibrations) != len(y.Calibrations) {
+		return false
+	}
+	for k, a := range x.Calibrations {
+		b, ok := y.Calibrations[k]
+		if !ok || !(staticproto.EqualElement(a, b)) {
+			return false
+		}
+	}
+	if len(x.Chunks) != len(y.Chunks) {
+		return false
+	}
+	for i, a := range x.Chunks {
+		if !(bytes.Equal(a, y.Chunks[i])) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Record) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Record)
+	if y == nil {
+		return
+	}
+	if y.Count != 0 {
+		x.Count = y.Count
+	}
+	if y.Limit != 0 {
+		x.Limit = y.Limit
+	}
+	if y.Delta != 0 {
+		x.Delta = y.Delta
+	}
+	if y.Checksum != 0 {
+		x.Checksum = y.Checksum
+	}
+	if y.Token != 0 {
+		x.Token = y.Token
+	}
+	if y.Ratio != 0 || math.Signbit(float64(y.Ratio)) {
+		x.Ratio = y.Ratio
+	}
+	if y.Distance != 0 || math.Signbit(float64(y.Distance)) {
+		x.Distance = y.Distance
+	}
+	if y.Active {
+		x.Active = y.Active
+	}
+	if len(y.Name) != 0 {
+		x.Name = y.Name
+	}
+	if len(y.Payload) != 0 {
+		x.Payload = append([]byte{}, y.Payload...)
+	}
+	if y.State != 0 {
+		x.State = y.State
+	}
+	if y.Priority != nil {
+		x.Priority = staticproto.Ptr(*y.Priority)
+	}
+	if len(y.Points) != 0 {
+		if x.Points == nil {
+			x.Points = make(map[string]*Record_Point, len(y.Points))
+		}
+		for k, v := range y.Points {
+			child := new(Record_Point)
+			child.ProtoMerge(v)
+			x.Points[k] = child
+		}
+	}
+	if v, _ := y.Destination.(*Record_Address); v != nil {
+		x.Destination = &Record_Address{Address: v.Address}
+	}
+	if v, _ := y.Destination.(*Record_Location); v != nil {
+		one, _ := x.Destination.(*Record_Location)
+		if one == nil {
+			one = new(Record_Location)
+			x.Destination = one
+		}
+		if one.Location == nil {
+			one.Location = new(Record_Point)
+		}
+		one.Location.ProtoMerge(v.Location)
+	}
+	if len(y.Calibrations) != 0 {
+		if x.Calibrations == nil {
+			x.Calibrations = make(map[int32]*Legacy_Calibration, len(y.Calibrations))
+		}
+		for k, v := range y.Calibrations {
+			child := new(Legacy_Calibration)
+			child.ProtoMerge(v)
+			x.Calibrations[k] = child
+		}
+	}
+	for _, v := range y.Chunks {
+		x.Chunks = append(x.Chunks, append([]byte{}, v...))
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Record) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Record) Size() int {
+func (x *Record) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Record) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Count != 0 {
 		n += 1
-		n += protowire.SizeVarint(uint64(x.Count))
+		n += wire.SizeVarint(uint64(x.Count))
 	}
 	if x.Limit != 0 {
 		n += 1
-		n += protowire.SizeVarint(uint64(x.Limit))
+		n += wire.SizeVarint(uint64(x.Limit))
 	}
 	if x.Delta != 0 {
 		n += 1
-		n += protowire.SizeVarint(protowire.EncodeZigZag(int64(x.Delta)))
+		n += wire.SizeVarint(wire.EncodeZigZag(int64(x.Delta)))
 	}
 	if x.Checksum != 0 {
 		n += 1
@@ -268,107 +445,110 @@ func (x *Record) Size() int {
 	}
 	if len(x.Name) != 0 {
 		n += 1
-		n += protowire.SizeBytes(len(x.Name))
+		n += wire.SizeBytes(len(x.Name))
 	}
 	if len(x.Payload) != 0 {
 		n += 1
-		n += protowire.SizeBytes(len(x.Payload))
+		n += wire.SizeBytes(len(x.Payload))
 	}
 	if x.State != 0 {
 		n += 1
-		n += protowire.SizeVarint(uint64(x.State))
+		n += wire.SizeVarint(uint64(x.State))
 	}
 	if x.Priority != nil {
 		n += 1
-		n += protowire.SizeVarint(uint64(*x.Priority))
+		n += wire.SizeVarint(uint64(*x.Priority))
 	}
 	for k, v := range x.Points {
 		n += 1
 		before := n
 		n += 1
-		n += protowire.SizeBytes(len(k))
+		n += wire.SizeBytes(len(k))
 		n += 1
-		n += protowire.SizeBytes(v.Size())
-		n += protowire.SizeVarint(uint64(n - before))
+		n += wire.SizeBytes(v.ProtoSize(o))
+		n += wire.SizeVarint(uint64(n - before))
 	}
 	if one, ok := x.Destination.(*Record_Address); ok && one != nil {
 		n += 1
-		n += protowire.SizeBytes(len(one.Address))
+		n += wire.SizeBytes(len(one.Address))
 	}
 	if one, ok := x.Destination.(*Record_Location); ok && one != nil {
 		n += 2
-		n += protowire.SizeBytes(one.Location.Size())
+		n += wire.SizeBytes(one.Location.ProtoSize(o))
 	}
 	for k, v := range x.Calibrations {
 		n += 2
 		before := n
 		n += 1
-		n += protowire.SizeVarint(uint64(k))
+		n += wire.SizeVarint(uint64(k))
 		n += 1
-		n += protowire.SizeBytes(v.Size())
-		n += protowire.SizeVarint(uint64(n - before))
+		n += wire.SizeBytes(v.ProtoSize(o))
+		n += wire.SizeVarint(uint64(n - before))
 	}
 	for _, item := range x.Chunks {
 		n += 2
-		n += protowire.SizeBytes(len(item))
+		n += wire.SizeBytes(len(item))
 	}
 	return n
 }
 func (x *Record) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Record) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Count != 0 {
-		b = staticproto.AppendVarint(b, "\b", uint64(x.Count))
+		b = staticproto.AppendVarint(b, 1, uint64(x.Count))
 	}
 	if x.Limit != 0 {
-		b = staticproto.AppendVarint(b, "\x10", uint64(x.Limit))
+		b = staticproto.AppendVarint(b, 2, uint64(x.Limit))
 	}
 	if x.Delta != 0 {
-		b = staticproto.AppendVarint(b, "\x18", protowire.EncodeZigZag(int64(x.Delta)))
+		b = staticproto.AppendVarint(b, 3, wire.EncodeZigZag(int64(x.Delta)))
 	}
 	if x.Checksum != 0 {
-		b = staticproto.AppendFixed32(b, "%", uint32(x.Checksum))
+		b = staticproto.AppendFixed32(b, 4, uint32(x.Checksum))
 	}
 	if x.Token != 0 {
-		b = staticproto.AppendFixed64(b, ")", uint64(x.Token))
+		b = staticproto.AppendFixed64(b, 5, uint64(x.Token))
 	}
 	if x.Ratio != 0 || math.Signbit(float64(x.Ratio)) {
-		b = staticproto.AppendFixed32(b, "5", math.Float32bits(x.Ratio))
+		b = staticproto.AppendFixed32(b, 6, math.Float32bits(x.Ratio))
 	}
 	if x.Distance != 0 || math.Signbit(float64(x.Distance)) {
-		b = staticproto.AppendFixed64(b, "9", math.Float64bits(x.Distance))
+		b = staticproto.AppendFixed64(b, 7, math.Float64bits(x.Distance))
 	}
 	if x.Active {
-		b = staticproto.AppendVarint(b, "@", protowire.EncodeBool(x.Active))
+		b = staticproto.AppendVarint(b, 8, wire.EncodeBool(x.Active))
 	}
 	if len(x.Name) != 0 {
 		if !utf8.ValidString(x.Name) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "J", x.Name)
+		b = staticproto.AppendString(b, 9, x.Name)
 	}
 	if len(x.Payload) != 0 {
-		b = staticproto.AppendBytes(b, "R", x.Payload)
+		b = staticproto.AppendBytes(b, 10, x.Payload)
 	}
 	if x.State != 0 {
-		b = staticproto.AppendVarint(b, "X", uint64(x.State))
+		b = staticproto.AppendVarint(b, 11, uint64(x.State))
 	}
 	if x.Priority != nil {
-		b = staticproto.AppendVarint(b, "`", uint64(*x.Priority))
+		b = staticproto.AppendVarint(b, 12, uint64(*x.Priority))
 	}
-	for k, v := range x.Points {
+	for k, v := range staticproto.Entries(x.Points, o.Deterministic) {
 		var start int
-		b, start = staticproto.StartBytes(b, "j")
+		b, start = staticproto.StartBytes(b, 13)
 		if !utf8.ValidString(k) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "\n", k)
+		b = staticproto.AppendString(b, 1, k)
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = v.MarshalAppend(b)
+			b, err = v.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -376,33 +556,15 @@ func (x *Record) MarshalAppend(b []byte) ([]byte, error) {
 		}
 		b = staticproto.FinishBytes(b, start)
 	}
-	if one, ok := x.Destination.(*Record_Address); ok && one != nil {
-		if !utf8.ValidString(one.Address) {
-			return b, staticproto.ErrUTF8
-		}
-		b = staticproto.AppendString(b, "z", one.Address)
-	}
-	if one, ok := x.Destination.(*Record_Location); ok && one != nil {
-		{
-			var start int
-			b, start = staticproto.StartBytes(b, "\x82\x01")
-			var err error
-			b, err = one.Location.MarshalAppend(b)
-			if err != nil {
-				return b, err
-			}
-			b = staticproto.FinishBytes(b, start)
-		}
-	}
-	for k, v := range x.Calibrations {
+	for k, v := range staticproto.Entries(x.Calibrations, o.Deterministic) {
 		var start int
-		b, start = staticproto.StartBytes(b, "\x8a\x01")
-		b = staticproto.AppendVarint(b, "\b", uint64(k))
+		b, start = staticproto.StartBytes(b, 17)
+		b = staticproto.AppendVarint(b, 1, uint64(k))
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = v.MarshalAppend(b)
+			b, err = v.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -411,29 +573,45 @@ func (x *Record) MarshalAppend(b []byte) ([]byte, error) {
 		b = staticproto.FinishBytes(b, start)
 	}
 	for _, item := range x.Chunks {
-		b = staticproto.AppendBytes(b, "\x92\x01", item)
+		b = staticproto.AppendBytes(b, 18, item)
+	}
+	if one, ok := x.Destination.(*Record_Address); ok && one != nil {
+		if !utf8.ValidString(one.Address) {
+			return b, staticproto.ErrUTF8
+		}
+		b = staticproto.AppendString(b, 15, one.Address)
+	}
+	if one, ok := x.Destination.(*Record_Location); ok && one != nil {
+		{
+			var start int
+			b, start = staticproto.StartBytes(b, 16)
+			var err error
+			b, err = one.Location.ProtoMarshal(b, o)
+			if err != nil {
+				return b, err
+			}
+			b = staticproto.FinishBytes(b, start)
+		}
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Record) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Record) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Record) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Record) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Record) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -453,7 +631,7 @@ func (x *Record) UnmarshalMerge(b []byte, depth int) error {
 			if d.Type != 0 {
 				break
 			}
-			x.SetDelta(int64(protowire.DecodeZigZag(d.Bits)))
+			x.SetDelta(int64(wire.DecodeZigZag(d.Bits)))
 			continue
 		case 4:
 			if d.Type != 5 {
@@ -527,7 +705,7 @@ func (x *Record) UnmarshalMerge(b []byte, depth int) error {
 					}
 					k = string(entry.Bytes)
 				case entry.Number == 2 && entry.Type == 2:
-					if err := v.UnmarshalMerge(entry.Bytes, depth-1); err != nil {
+					if err := v.ProtoUnmarshal(entry.Bytes, o); err != nil {
 						return err
 					}
 				}
@@ -558,7 +736,7 @@ func (x *Record) UnmarshalMerge(b []byte, depth int) error {
 				child = new(Record_Point)
 				x.SetLocation(child)
 			}
-			if err := child.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := child.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -574,7 +752,7 @@ func (x *Record) UnmarshalMerge(b []byte, depth int) error {
 				case entry.Number == 1 && entry.Type == 0:
 					k = int32(entry.Bits)
 				case entry.Number == 2 && entry.Type == 2:
-					if err := v.UnmarshalMerge(entry.Bytes, depth-1); err != nil {
+					if err := v.ProtoUnmarshal(entry.Bytes, o); err != nil {
 						return err
 					}
 				}
@@ -594,26 +772,28 @@ func (x *Record) UnmarshalMerge(b []byte, depth int) error {
 			x.Chunks = append(x.Chunks, append([]byte{}, d.Bytes...))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Record) CheckInitialized() error {
+func (x *Record) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Points {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetLocation(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	for _, child := range x.Calibrations {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -629,12 +809,6 @@ const (
 
 func (v Record_State) Enum() *Record_State { return &v }
 func (v Record_State) String() string {
-	switch v {
-	case Record_STATE_UNSPECIFIED:
-		return "STATE_UNSPECIFIED"
-	case Record_READY:
-		return "READY"
-	}
 	return strconv.FormatInt(int64(v), 10)
 }
 
@@ -644,15 +818,16 @@ type Record_Point struct {
 	unknownFields []byte
 }
 
-func (*Record_Point) StaticName() string { return "compat.Record.Point" }
-func (x *Record_Point) Reset()           { *x = Record_Point{} }
-func (x *Record_Point) GetUnknown() []byte {
+func (x *Record_Point) Reset() { *x = Record_Point{} }
+func (x *Record_Point) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Record_Point) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Record_Point) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Record_Point) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Record_Point) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Record_Point) GetX() int32 {
 	if x != nil {
 		return x.X
@@ -671,8 +846,46 @@ func (x *Record_Point) GetY() int64 {
 func (x *Record_Point) SetY(v int64) {
 	x.Y = v
 }
+func (*Record_Point) ProtoNew() staticproto.Message { return new(Record_Point) }
+func (x *Record_Point) ProtoValid() bool            { return x != nil }
+func (x *Record_Point) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Record_Point)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.X == y.X) {
+		return false
+	}
+	if !(x.Y == y.Y) {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Record_Point) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Record_Point)
+	if y == nil {
+		return
+	}
+	if y.X != 0 {
+		x.X = y.X
+	}
+	if y.Y != 0 {
+		x.Y = y.Y
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Record_Point) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Record_Point) Size() int {
+func (x *Record_Point) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Record_Point) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
@@ -688,36 +901,37 @@ func (x *Record_Point) Size() int {
 	return n
 }
 func (x *Record_Point) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Record_Point) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.X != 0 {
-		b = staticproto.AppendFixed32(b, "\r", uint32(x.X))
+		b = staticproto.AppendFixed32(b, 1, uint32(x.X))
 	}
 	if x.Y != 0 {
-		b = staticproto.AppendFixed64(b, "\x11", uint64(x.Y))
+		b = staticproto.AppendFixed64(b, 2, uint64(x.Y))
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Record_Point) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Record_Point) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Record_Point) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Record_Point) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Record_Point) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -734,10 +948,12 @@ func (x *Record_Point) UnmarshalMerge(b []byte, depth int) error {
 			x.SetY(int64(d.Bits))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Record_Point) CheckInitialized() error {
+func (x *Record_Point) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	return nil
 }

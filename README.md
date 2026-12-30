@@ -76,22 +76,53 @@ func roundTrip(src *compat.Batch) (*compat.Batch, error) {
 }
 ```
 
-Static messages expose fields and typed accessors, including presence checks
-for optional fields. Each type has `Size`, `Marshal`, `MarshalAppend` and
-`Unmarshal` methods. The generated code uses the low-level `protowire` package.
-It carries no serialized file descriptors, protobuf reflection or global type
-registry. Map iteration order is unspecified. Unknown fields survive a decode
-and re-encode. `proto.MarshalTo` and `proto.UnmarshalFrom` support length-prefixed
-streams with a 4 MiB read limit.
+Static code uses numeric field tags and [local wire helpers](staticproto/wire).
+It has no serialized file descriptors, reflection or global type registry.
+Static `.pb.go` files contain no nonempty string literals outside imports and
+no nonempty byte literals. Go identifiers and source comments remain visible.
+Regenerate **all** static packages together when upgrading the runtime.
 
-* Imports of Any, Duration, Empty, FieldMask, Struct, Timestamp and wrappers
-  use [static well-known types](staticproto/types/known). To unpack an Any,
-  supply the destination explicitly with `a.UnmarshalTo(dst)`.
-* Proto2 extensions use typed keys. `proto.ReadExtension(m, E_Trace)` decodes
-  and validates the value on demand. Use `proto.SetExtension` to save changes.
-* Static messages cannot be passed to APIs requiring the standard
-  `proto.Message`, such as `protojson` or the default gRPC protobuf codec.
-  Use the default generator for those APIs, descriptor options and MessageSet.
+#### Caller-supplied defaults and names
+
+* Set explicit proto2 or Editions string and bytes defaults in the declaring
+  package once at startup, before concurrent use. For example, set
+  `compat.Default_Legacy_Label = label` from application configuration.
+  Unconfigured defaults are empty strings or nil bytes. Getters copy byte
+  defaults. Defaults never set field presence. Numeric defaults are generated.
+* Enum `String()` returns a decimal number. Required-field errors identify
+  fields by number. `proto.MessageName(m)` returns an empty string unless the
+  application defines a `StaticName() string` method on the type.
+* Any, Duration, Empty, FieldMask, Struct, Timestamp and wrappers use
+  [static well-known types](staticproto/types/known). Pack an Any with
+  `anypb.New(typeURL, src)` and unpack it with `a.UnmarshalTo(expectedURL, dst)`.
+  This checks the final URL segment. The application must associate the
+  expected name or URL with the correct Go destination type.
+
+#### Binary operations
+
+* Messages have typed accessors, presence checks, `Size`, `Marshal`,
+  `MarshalAppend` and `Unmarshal`. The package also provides `Equal`, `Clone`,
+  `CloneOf`, `Merge`, `Reset` and `CheckInitialized`. Access unrecognized wire
+  fields with `ProtoUnknown` and `ProtoSetUnknown`. The `GetUnknown` and
+  `SetUnknown` aliases remain available when the schema permits.
+* Use `proto.MarshalOptions{Deterministic: true}` for reproducible ordering.
+  Unmarshal resets the destination and preserves unknown fields by default.
+  `proto.UnmarshalOptions` supports `Merge`, `DiscardUnknown` and `RecursionLimit`.
+  Both option types support `AllowPartial` to defer required-field checks.
+* `MarshalTo` and `UnmarshalFrom` use length-prefixed frames. The default read
+  limit is 4 MiB. Set `UnmarshalOptions.MaxSize` in bytes or use `-1` to
+  disable the limit for trusted input.
+* Proto2 extensions use typed keys. `proto.ReadExtension(m, E_Trace)` returns
+  a validated snapshot. `proto.GetExtension` allows partial messages.
+  Use `proto.SetExtension` to save changes.
+  `proto.RangeExtensions(m, visit)` visits populated keys in field-number order.
+  Keys generated together in the same Go package are automatic. Supply other
+  keys in the `Extensions` slice of both option types and after `visit` when
+  enumerating. Without a key, its wire data is treated as unknown.
+
+Static messages cannot be passed to APIs requiring the standard
+`proto.Message`, such as `protojson` or the default gRPC protobuf codec.
+Use the default generator for those APIs, descriptor options and MessageSet.
 
 ## Develop
 
@@ -155,20 +186,28 @@ sets of static files. The separate byte comparison checks the default generator
 against upstream, including version headers. Update the pins alongside the
 embedded toolchain.
 
+`TestStaticRegressions` compiles the [regression schemas](cmd/protoc/testdata/regressions)
+with both backends. It exercises public imports, name collisions, extension
+validation, defaults, message operations and deterministic encoding. It uses
+the pinned native tools when both environment variables above are set and
+the embedded upstream generator otherwise. `TestStaticOutput` checks generated
+source and runtime dependencies.
+
 ### Compare compiled sizes
 
 ```sh
 go test -count=1 -v -run '^TestStaticBinarySize$' ./cmd/protoc
 ```
 
-This builds the [same consumer](cmd/protoc/testdata/size/main.go) twice with
-`CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false` and `-ldflags="-s -w"`. Both
-programs decode an upstream Batch with the older schema, increment the sequence
-number and re-encode it with the newer schema. Upstream verifies the result.
-The test checks that the static consumer excludes the protobuf reflection
-runtime and is smaller for this workload. Savings depend on the number and
-shape of reachable types and whether the application already links the
-standard runtime.
+This builds each consumer with both runtimes using `CGO_ENABLED=0`, `-trimpath`,
+`-buildvcs=false` and `-ldflags="-s -w"`. The [wire consumer](cmd/protoc/testdata/size/main.go)
+forwards an upstream Batch through an older schema and updates its sequence
+number. The [operations consumer](cmd/protoc/testdata/size/operations/main.go)
+also clones, resets, merges, compares, validates and encodes deterministically.
+Upstream verifies both results, including exact bytes for deterministic output.
+The test requires smaller static executables with no dependency on `reflect`
+or the upstream protobuf runtime. Savings depend on the reachable types and
+other packages linked by the application.
 
 ### Rebuild WebAssembly
 

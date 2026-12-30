@@ -1,0 +1,6 @@
+syntax = "proto2";
+package regressions.extra;
+import "ext.proto";
+extend regressions.ext.Container {
+  optional regressions.ext.Pair external = 103;
+}

@@ -27,7 +27,7 @@ message Packet {
   map<string, base.Pair> keyed = 12;
 }
 
-// Sharing code must preserve per-type defaults, names and wire encoding.
+// Sharing code must preserve per-type defaults and wire encoding.
 message Stamp { optional sint32 offset = 1 [default = 1]; }
 message StampCopy { optional sint32 offset = 1 [default = 2]; }
 message Moved { optional sint32 offset = 2; }

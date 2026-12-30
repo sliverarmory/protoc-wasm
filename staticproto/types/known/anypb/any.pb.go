@@ -4,8 +4,9 @@
 package anypb
 
 import (
+	bytes "bytes"
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 	utf8 "unicode/utf8"
 )
 
@@ -75,15 +76,16 @@ type Any struct {
 	unknownFields []byte
 }
 
-func (*Any) StaticName() string { return "google.protobuf.Any" }
-func (x *Any) Reset()           { *x = Any{} }
-func (x *Any) GetUnknown() []byte {
+func (x *Any) Reset() { *x = Any{} }
+func (x *Any) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Any) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Any) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Any) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Any) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Any) GetTypeUrl() string {
 	if x != nil {
 		return x.TypeUrl
@@ -102,23 +104,64 @@ func (x *Any) GetValue() []byte {
 func (x *Any) SetValue(v []byte) {
 	x.Value = v
 }
+func (*Any) ProtoNew() staticproto.Message { return new(Any) }
+func (x *Any) ProtoValid() bool            { return x != nil }
+func (x *Any) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Any)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.TypeUrl == y.TypeUrl) {
+		return false
+	}
+	if !(bytes.Equal(x.Value, y.Value)) {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Any) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Any)
+	if y == nil {
+		return
+	}
+	if len(y.TypeUrl) != 0 {
+		x.TypeUrl = y.TypeUrl
+	}
+	if len(y.Value) != 0 {
+		x.Value = append([]byte{}, y.Value...)
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Any) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Any) Size() int {
+func (x *Any) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Any) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if len(x.TypeUrl) != 0 {
 		n += 1
-		n += protowire.SizeBytes(len(x.TypeUrl))
+		n += wire.SizeBytes(len(x.TypeUrl))
 	}
 	if len(x.Value) != 0 {
 		n += 1
-		n += protowire.SizeBytes(len(x.Value))
+		n += wire.SizeBytes(len(x.Value))
 	}
 	return n
 }
 func (x *Any) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Any) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
@@ -126,32 +169,30 @@ func (x *Any) MarshalAppend(b []byte) ([]byte, error) {
 		if !utf8.ValidString(x.TypeUrl) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "\n", x.TypeUrl)
+		b = staticproto.AppendString(b, 1, x.TypeUrl)
 	}
 	if len(x.Value) != 0 {
-		b = staticproto.AppendBytes(b, "\x12", x.Value)
+		b = staticproto.AppendBytes(b, 2, x.Value)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Any) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Any) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Any) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Any) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Any) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -171,10 +212,12 @@ func (x *Any) UnmarshalMerge(b []byte, depth int) error {
 			x.SetValue(append([]byte{}, d.Bytes...))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Any) CheckInitialized() error {
+func (x *Any) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	return nil
 }

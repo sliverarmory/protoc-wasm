@@ -30,6 +30,9 @@ func TestTCPCompatibility(t *testing.T) {
 		adapter := filepath.Join(fixtures, "codec.go")
 		if backend == "static" {
 			adapter = "testdata/static/codec.go"
+			ref := compat.Fixture(t, backend)
+			t.Setenv("COMPAT_STOP_URL", ref.GetAttachment().GetTypeUrl())
+			t.Setenv("COMPAT_DEFAULT_LABEL", ref.GetSource().GetLabel())
 		}
 		for _, src := range []string{adapter, filepath.Join(fixtures, "exchange.go"), filepath.Join(fixtures, "client_test.go")} {
 			writeFile(t, filepath.Join(dir, filepath.Base(src)), readFile(t, src))
@@ -154,13 +157,20 @@ func TestStaticBinarySize(t *testing.T) {
 		t.Fatal(err)
 	}
 	want.SetSequence(1)
-	upstream := measureProgram(t, snapshot, "google.golang.org/protobuf/proto", input, want)
 	dir := generateCompat(t, buildCompatCompiler(t), "static")
-	static := measureProgram(t, dir, "github.com/sliverarmory/protoc-wasm/staticproto", input, want)
-	t.Logf("%s %s/%s, stripped bytes: upstream %d, static %d, saved %d (%.1f%%)",
-		runtime.Version(), runtime.GOOS, runtime.GOARCH, upstream, static, upstream-static, 100*float64(upstream-static)/float64(upstream))
-	if static >= upstream {
-		t.Fatal("static fixture executable is no smaller than upstream")
+	for _, tc := range []struct{ workload, src string }{
+		{"wire", "testdata/size/main.go"},
+		{"operations", "testdata/size/operations/main.go"},
+	} {
+		t.Run(tc.workload, func(t *testing.T) {
+			upstream := measureProgram(t, snapshot, "google.golang.org/protobuf/proto", tc.src, input, want)
+			static := measureProgram(t, dir, "github.com/sliverarmory/protoc-wasm/staticproto", tc.src, input, want)
+			t.Logf("%s %s/%s %s, stripped bytes: upstream %d, static %d, saved %d (%.1f%%)",
+				runtime.Version(), runtime.GOOS, runtime.GOARCH, tc.workload, upstream, static, upstream-static, 100*float64(upstream-static)/float64(upstream))
+			if static >= upstream {
+				t.Fatal("static fixture executable is no smaller than upstream")
+			}
+		})
 	}
 }
 
@@ -186,13 +196,13 @@ replace github.com/sliverarmory/protoc-wasm => %q
 	writeFile(t, filepath.Join(dir, "go.sum"), readFile(t, "../../go.sum"))
 }
 
-func measureProgram(t *testing.T, dir, runtimePath string, input []byte, want *compat.Batch) int64 {
+func measureProgram(t *testing.T, dir, runtimePath, source string, input []byte, want *compat.Batch) int64 {
 	t.Helper()
 	writeConsumerModule(t, dir, "example.org/compat")
-	program := readFile(t, "testdata/size/main.go")
+	program := readFile(t, source)
 	program = bytes.Replace(program, []byte("google.golang.org/protobuf/proto"), []byte(runtimePath), 1)
 	// Place the consumer in its own directory so its import path is identical.
-	if err := os.Mkdir(filepath.Join(dir, "consumer"), 0755); err != nil {
+	if err := os.MkdirAll(filepath.Join(dir, "consumer"), 0755); err != nil {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(dir, "consumer", "main.go"), program)
@@ -202,8 +212,7 @@ func measureProgram(t *testing.T, dir, runtimePath string, input []byte, want *c
 	}
 	if strings.HasSuffix(runtimePath, "/staticproto") {
 		for _, dep := range deps {
-			if strings.HasPrefix(dep, "google.golang.org/protobuf/reflect/") ||
-				strings.HasPrefix(dep, "google.golang.org/protobuf/runtime/") || dep == "google.golang.org/protobuf/proto" {
+			if dep == "reflect" || strings.HasPrefix(dep, "google.golang.org/protobuf/") {
 				t.Fatalf("static executable depends on %s", dep)
 			}
 		}
@@ -219,6 +228,12 @@ func measureProgram(t *testing.T, dir, runtimePath string, input []byte, want *c
 	got := new(compat.Batch)
 	if err := proto.Unmarshal(output, got); err != nil || !proto.Equal(got, want) {
 		t.Fatalf("%s returned an invalid batch: %v, got %v", runtimePath, err, got)
+	}
+	if source == "testdata/size/operations/main.go" {
+		expected, err := proto.MarshalOptions{Deterministic: true}.Marshal(want)
+		if err != nil || !bytes.Equal(output, expected) {
+			t.Fatalf("%s deterministic output differs from upstream: %v", runtimePath, err)
+		}
 	}
 	info, err := os.Stat(exe)
 	if err != nil {

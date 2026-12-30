@@ -3,7 +3,7 @@ package internal_static
 import (
 	"fmt"
 	"math"
-	"strconv"
+	"strings"
 
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -20,16 +20,7 @@ func genEnum(g *protogen.GeneratedFile, e *protogen.Enum) {
 	}
 	g.P(")")
 	g.P("func (v ", e.GoIdent, ") Enum() *", e.GoIdent, " { return &v }")
-	// Keep names in a method, so programs that only pass enum values over the
-	// wire don't need the name tables or package initialization code.
 	g.P("func (v ", e.GoIdent, ") String() string {")
-	g.P("switch v {")
-	for _, v := range e.Values {
-		if e.Desc.Values().ByNumber(v.Desc.Number()) == v.Desc {
-			g.P("case ", v.GoIdent, ": return ", strconv.Quote(string(v.Desc.Name())))
-		}
-	}
-	g.P("}")
 	g.P("return ", protogen.GoImportPath("strconv").Ident("FormatInt"), "(int64(v), 10)")
 	g.P("}")
 }
@@ -84,38 +75,95 @@ func fieldType(g *protogen.GeneratedFile, f *protogen.Field) string {
 	}
 }
 
-// protogen reserves standard message methods and getters. Reserve static
-// codec methods and all new accessors before emitting the fields and codecs.
-func reserveStaticNames(m *protogen.Message) {
-	used := map[string]bool{
-		"Size": true, "Marshal": true, "MarshalAppend": true, "Unmarshal": true,
-		"UnmarshalMerge": true, "CheckInitialized": true, "StaticName": true,
-		"GetUnknown": true, "SetUnknown": true, "Reset": true,
+// Keep the getter names selected by protogen, even when a new static method
+// takes the same name as a field (e.g. Size() and GetSize()).
+func accessor(f *protogen.Field) string { return f.GoName }
+
+func storage(f *protogen.Field) string {
+	if realOneof(f) || f.Desc.IsExtension() {
+		// A wrapper's field is on a different type from the message methods.
+		return f.GoName
 	}
-	unique := func(name string) string {
-		for used[name] || used["Get"+name] || used["Set"+name] || used["Has"+name] || used["Clear"+name] {
-			name += "_"
+	return storageName(f.Parent, f.GoName)
+}
+
+func oneofStorage(o *protogen.Oneof) string { return storageName(o.Parent, o.GoName) }
+
+func methodName(m *protogen.Message, name string) bool {
+	switch name {
+	case "Size", "Marshal", "MarshalAppend", "Unmarshal", "UnmarshalMerge",
+		"CheckInitialized", "Reset", "GetUnknown", "SetUnknown",
+		"ProtoUnknown", "ProtoSetUnknown", "ProtoEqual", "ProtoNew", "ProtoMerge",
+		"ProtoMarshal", "ProtoUnmarshal", "ProtoCheck", "ProtoExtensions", "ProtoValid", "ProtoSize":
+		return true
+	}
+	for _, prefix := range []string{"Get", "Set", "Has", "Clear"} {
+		if suffix, ok := strings.CutPrefix(name, prefix); ok {
+			for _, f := range m.Fields {
+				if accessor(f) == suffix && (prefix == "Get" || prefix == "Set" || f.Desc.HasPresence()) {
+					return true
+				}
+			}
+			for _, o := range m.Oneofs {
+				if !o.Desc.IsSynthetic() && o.GoName == suffix && prefix != "Set" {
+					return true
+				}
+			}
 		}
-		for _, prefix := range []string{"", "Get", "Set", "Has", "Clear"} {
-			used[prefix+name] = true
-		}
+	}
+	return false
+}
+
+func storageName(m *protogen.Message, name string) string {
+	if !methodName(m, name) {
 		return name
 	}
+	// Leave unrelated names alone, including any already ending in '_'.
+	// Resolve colliding names in declaration order without mutating protogen.
+	var fields []string
+	used := make(map[string]bool)
 	for _, f := range m.Fields {
-		f.GoName = unique(f.GoName)
-		if realOneof(f) && f.Oneof.Fields[0] == f {
-			f.Oneof.GoName = unique(f.Oneof.GoName)
+		n := f.GoName
+		if realOneof(f) {
+			if f.Oneof.Fields[0] != f {
+				continue
+			}
+			n = f.Oneof.GoName
+		}
+		fields = append(fields, n)
+		used[n] = true
+	}
+	for _, n := range fields {
+		if !methodName(m, n) {
+			continue
+		}
+		candidate := n + "_"
+		for used[candidate] || methodName(m, candidate) {
+			candidate += "_"
+		}
+		if n == name {
+			return candidate
+		}
+		used[candidate] = true
+	}
+	panic("missing static storage field " + name)
+}
+
+func hasUnknownField(m *protogen.Message) bool {
+	for _, f := range m.Fields {
+		if accessor(f) == "Unknown" || (realOneof(f) && f.Oneof.GoName == "Unknown") {
+			return true
 		}
 	}
+	return false
 }
 
 func genMessage(g *protogen.GeneratedFile, m *protogen.Message) {
-	reserveStaticNames(m)
 	g.P(m.Comments.Leading, "type ", m.GoIdent, " struct {")
 	for _, f := range m.Fields {
 		if realOneof(f) {
 			if o := f.Oneof; o.Fields[0] == f {
-				g.P(o.Comments.Leading, o.GoName, " is", o.GoIdent.GoName)
+				g.P(o.Comments.Leading, oneofStorage(o), " is", o.GoIdent.GoName)
 			}
 			continue
 		}
@@ -123,14 +171,17 @@ func genMessage(g *protogen.GeneratedFile, m *protogen.Message) {
 		if isPointer(f) {
 			typ = "*" + typ
 		}
-		g.P(f.Comments.Leading, f.GoName, " ", typ)
+		g.P(f.Comments.Leading, storage(f), " ", typ)
 	}
 	g.P("unknownFields []byte")
 	g.P("}")
-	g.P("func (*", m.GoIdent, ") StaticName() string { return ", strconv.Quote(string(m.Desc.FullName())), " }")
 	g.P("func (x *", m.GoIdent, ") Reset() { *x = ", m.GoIdent, "{} }")
-	g.P("func (x *", m.GoIdent, ") GetUnknown() []byte { if x == nil { return nil }; return x.unknownFields }")
-	g.P("func (x *", m.GoIdent, ") SetUnknown(v []byte) { x.unknownFields = v }")
+	g.P("func (x *", m.GoIdent, ") ProtoUnknown() []byte { if x == nil { return nil }; return x.unknownFields }")
+	g.P("func (x *", m.GoIdent, ") ProtoSetUnknown(v []byte) { x.unknownFields = v }")
+	if !hasUnknownField(m) {
+		g.P("func (x *", m.GoIdent, ") GetUnknown() []byte { return x.ProtoUnknown() }")
+		g.P("func (x *", m.GoIdent, ") SetUnknown(v []byte) { x.ProtoSetUnknown(v) }")
+	}
 	for _, o := range m.Oneofs {
 		if o.Desc.IsSynthetic() {
 			continue
@@ -141,9 +192,9 @@ func genMessage(g *protogen.GeneratedFile, m *protogen.Message) {
 			g.P(f.Comments.Leading, "type ", f.GoIdent, " struct { ", f.GoName, " ", baseType(g, f), " }")
 			g.P("func (*", f.GoIdent, ") ", group, "() {}")
 		}
-		g.P("func (x *", m.GoIdent, ") Get", o.GoName, "() ", group, " { if x == nil { return nil }; return x.", o.GoName, " }")
+		g.P("func (x *", m.GoIdent, ") Get", o.GoName, "() ", group, " { if x == nil { return nil }; return x.", oneofStorage(o), " }")
 		g.P("func (x *", m.GoIdent, ") Has", o.GoName, "() bool { return x.Get", o.GoName, "() != nil }")
-		g.P("func (x *", m.GoIdent, ") Clear", o.GoName, "() { x.", o.GoName, " = nil }")
+		g.P("func (x *", m.GoIdent, ") Clear", o.GoName, "() { x.", oneofStorage(o), " = nil }")
 	}
 	for _, f := range m.Fields {
 		genAccessors(g, m, f)
@@ -151,18 +202,18 @@ func genMessage(g *protogen.GeneratedFile, m *protogen.Message) {
 }
 
 func genAccessors(g *protogen.GeneratedFile, m *protogen.Message, f *protogen.Field) {
-	typ, name := fieldType(g, f), f.GoName
+	typ, name, member := fieldType(g, f), accessor(f), storage(f)
 	fallback := genDefault(g, m, f)
 	g.P("func (x *", m.GoIdent, ") Get", name, "() ", typ, " {")
 	switch {
 	case realOneof(f):
 		g.P("if w, ok := x.Get", f.Oneof.GoName, "().(*", f.GoIdent, "); ok && w != nil { return w.", name, " }")
 	case isPointer(f):
-		g.P("if x != nil && x.", name, " != nil { return *x.", name, " }")
+		g.P("if x != nil && x.", member, " != nil { return *x.", member, " }")
 	case f.Desc.HasDefault(): // bytes
-		g.P("if x != nil && x.", name, " != nil { return x.", name, " }")
+		g.P("if x != nil && x.", member, " != nil { return x.", member, " }")
 	default:
-		g.P("if x != nil { return x.", name, " }")
+		g.P("if x != nil { return x.", member, " }")
 	}
 	g.P("return ", fallback)
 	g.P("}")
@@ -173,22 +224,42 @@ func genAccessors(g *protogen.GeneratedFile, m *protogen.Message, f *protogen.Fi
 	switch {
 	case realOneof(f):
 		if f.Message != nil {
-			g.P("if v == nil { x.", f.Oneof.GoName, " = nil; return }")
+			g.P("if v == nil { x.", oneofStorage(f.Oneof), " = nil; return }")
 		}
-		g.P("x.", f.Oneof.GoName, " = &", f.GoIdent, "{", name, ": v}")
+		g.P("x.", oneofStorage(f.Oneof), " = &", f.GoIdent, "{", name, ": v}")
 	case isPointer(f):
-		g.P("x.", name, " = &v")
+		g.P("x.", member, " = &v")
 	default:
-		g.P("x.", name, " = v")
+		g.P("x.", member, " = v")
 	}
 	g.P("}")
 	if realOneof(f) {
 		g.P("func (x *", m.GoIdent, ") Has", name, "() bool { w, _ := x.Get", f.Oneof.GoName, "().(*", f.GoIdent, "); return w != nil }")
-		g.P("func (x *", m.GoIdent, ") Clear", name, "() { if x.Has", name, "() { x.", f.Oneof.GoName, " = nil } }")
+		g.P("func (x *", m.GoIdent, ") Clear", name, "() { if x.Has", name, "() { x.", oneofStorage(f.Oneof), " = nil } }")
 	} else if f.Desc.HasPresence() {
-		g.P("func (x *", m.GoIdent, ") Has", name, "() bool { return x != nil && x.", name, " != nil }")
-		g.P("func (x *", m.GoIdent, ") Clear", name, "() { x.", name, " = nil }")
+		g.P("func (x *", m.GoIdent, ") Has", name, "() bool { return x != nil && x.", member, " != nil }")
+		g.P("func (x *", m.GoIdent, ") Clear", name, "() { x.", member, " = nil }")
 	}
+}
+
+func defaultName(m *protogen.Message, f *protogen.Field) string {
+	if f.Desc.IsExtension() {
+		return "Default_" + f.GoIdent.GoName
+	}
+	return "Default_" + m.GoIdent.GoName + "_" + accessor(f)
+}
+
+func defaultKind(f *protogen.Field) string {
+	switch f.Desc.Kind() {
+	case protoreflect.BytesKind, protoreflect.StringKind:
+		return "var"
+	case protoreflect.FloatKind, protoreflect.DoubleKind:
+		v := f.Desc.Default().Float()
+		if math.IsNaN(v) || math.IsInf(v, 0) || (v == 0 && math.Signbit(v)) {
+			return "var"
+		}
+	}
+	return "const"
 }
 
 // genDefault emits explicit proto2/editions defaults and returns the expression
@@ -211,26 +282,27 @@ func genDefault(g *protogen.GeneratedFile, m *protogen.Message, f *protogen.Fiel
 			return "0"
 		}
 	}
-	name := "Default_" + m.GoIdent.GoName + "_" + f.GoName
+	name := defaultName(m, f)
 	def := f.Desc.Default()
-	decl, value := "const", fmt.Sprint(def.Interface())
+	value := fmt.Sprint(def.Interface())
 	switch f.Desc.Kind() {
 	case protoreflect.BytesKind:
-		g.P("var ", name, " = []byte(", strconv.Quote(string(def.Bytes())), ")")
+		g.P("var ", name, " []byte")
 		return "append([]byte(nil), " + name + "...)"
 	case protoreflect.StringKind:
-		value = strconv.Quote(def.String())
+		g.P("var ", name, " string")
+		return name
 	case protoreflect.DoubleKind, protoreflect.FloatKind:
 		const mathPkg = protogen.GoImportPath("math")
 		switch v := def.Float(); {
 		case math.IsNaN(v):
-			decl, value = "var", g.QualifiedGoIdent(mathPkg.Ident("NaN"))+"()"
+			value = g.QualifiedGoIdent(mathPkg.Ident("NaN")) + "()"
 		case math.IsInf(v, 0):
-			decl, value = "var", g.QualifiedGoIdent(mathPkg.Ident("Inf"))+fmt.Sprintf("(%d)", int(math.Copysign(1, v)))
+			value = g.QualifiedGoIdent(mathPkg.Ident("Inf")) + fmt.Sprintf("(%d)", int(math.Copysign(1, v)))
 		case v == 0 && math.Signbit(v):
-			decl, value = "var", g.QualifiedGoIdent(mathPkg.Ident("Copysign"))+"(0, -1)"
+			value = g.QualifiedGoIdent(mathPkg.Ident("Copysign")) + "(0, -1)"
 		}
 	}
-	g.P(decl, " ", name, " = ", baseType(g, f), "(", value, ")")
+	g.P(defaultKind(f), " ", name, " = ", baseType(g, f), "(", value, ")")
 	return name
 }

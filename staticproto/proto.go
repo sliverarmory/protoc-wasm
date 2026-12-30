@@ -3,51 +3,115 @@
 package staticproto
 
 import (
-	"bufio"
-	"encoding/binary"
 	"errors"
 	"io"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	"github.com/sliverarmory/protoc-wasm/staticproto/wire"
 )
 
 // Message is implemented by pointers to static messages.
 type Message interface {
-	StaticName() string
+	ProtoNew() Message
+	ProtoValid() bool
+	ProtoEqual(Message) bool
+	ProtoMerge(Message)
+	ProtoSize(MarshalOptions) int
+	ProtoMarshal([]byte, MarshalOptions) ([]byte, error)
+	ProtoUnmarshal([]byte, UnmarshalOptions) error
+	ProtoCheck(UnmarshalOptions) error
+	CheckInitialized() error
 	Reset()
 	Size() int
 	MarshalAppend([]byte) ([]byte, error)
 	Unmarshal([]byte) error
-	GetUnknown() []byte
-	SetUnknown([]byte)
+	ProtoUnknown() []byte
+	ProtoSetUnknown([]byte)
 }
 
-func Size(m Message) int {
+// MarshalOptions controls wire output. Extensions supplies additional
+// keys declared outside the message package.
+type MarshalOptions struct {
+	Deterministic bool
+	AllowPartial  bool
+	Extensions    []ExtensionType
+}
+
+// UnmarshalOptions controls parsing. Zero selects the default recursion
+// limit. MaxSize applies only to UnmarshalFrom. Zero selects 4 MiB and -1
+// removes the frame cap. Additional extension keys are scoped to this call.
+type UnmarshalOptions struct {
+	Merge          bool
+	AllowPartial   bool
+	DiscardUnknown bool
+	RecursionLimit int
+	MaxSize        int64
+	Extensions     []ExtensionType
+}
+
+// Child propagates the caller's options one message level down.
+func (o UnmarshalOptions) Child() UnmarshalOptions {
+	o.RecursionLimit--
+	return o
+}
+
+// MessageName reports an optional caller-provided name. Generated types
+// contain no names. Applications can define StaticName on their own types.
+func MessageName(m Message) string {
+	if named, ok := m.(interface{ StaticName() string }); ok {
+		return named.StaticName()
+	}
+	return ""
+}
+
+func Reset(m Message) { m.Reset() }
+func CheckInitialized(m Message) error {
+	if m == nil {
+		return nil
+	}
+	return m.CheckInitialized()
+}
+
+func Size(m Message) int { return MarshalOptions{}.Size(m) }
+func (o MarshalOptions) Size(m Message) int {
 	if m == nil {
 		return 0
 	}
-	return m.Size()
+	return m.ProtoSize(o)
 }
 
-func Marshal(m Message) ([]byte, error) {
+func Marshal(m Message) ([]byte, error) { return MarshalOptions{}.Marshal(m) }
+func (o MarshalOptions) Marshal(m Message) ([]byte, error) {
 	if m == nil {
 		return nil, nil
 	}
-	return m.MarshalAppend(make([]byte, 0, m.Size()))
+	return m.ProtoMarshal(make([]byte, 0, m.Size()), o)
 }
 
 func MarshalAppend(dst []byte, m Message) ([]byte, error) {
+	return MarshalOptions{}.MarshalAppend(dst, m)
+}
+func (o MarshalOptions) MarshalAppend(dst []byte, m Message) ([]byte, error) {
 	if m == nil {
 		return dst, nil
 	}
-	return m.MarshalAppend(dst)
+	return m.ProtoMarshal(dst, o)
 }
 
-func Unmarshal(b []byte, m Message) error {
-	if m == nil {
+func Unmarshal(b []byte, m Message) error { return UnmarshalOptions{}.Unmarshal(b, m) }
+func (o UnmarshalOptions) Unmarshal(b []byte, m Message) error {
+	if m == nil || !m.ProtoValid() {
 		return ErrNil
 	}
-	return m.Unmarshal(b)
+	if o.RecursionLimit == 0 {
+		o.RecursionLimit = RecursionLimit
+	}
+	if !o.Merge {
+		m.Reset()
+	}
+	if err := m.ProtoUnmarshal(b, o); err != nil {
+		return err
+	}
+	return m.ProtoCheck(o)
 }
 
 func Ptr[T any](v T) *T          { return &v }
@@ -61,18 +125,18 @@ func Float32(v float32) *float32 { return &v }
 func Float64(v float64) *float64 { return &v }
 
 // MarshalTo writes a varint length followed by the message, like protodelim.MarshalTo.
-func MarshalTo(w io.Writer, m Message) (int, error) {
-	b, err := Marshal(m)
+func MarshalTo(w io.Writer, m Message) (int, error) { return MarshalOptions{}.MarshalTo(w, m) }
+func (o MarshalOptions) MarshalTo(w io.Writer, m Message) (int, error) {
+	b, err := o.Marshal(m)
 	if err != nil {
 		return 0, err
 	}
-	var prefix [binary.MaxVarintLen64]byte
-	n := binary.PutUvarint(prefix[:], uint64(len(b)))
-	written, err := w.Write(prefix[:n])
+	prefix := wire.AppendVarint(nil, uint64(len(b)))
+	written, err := w.Write(prefix)
 	if err != nil {
 		return written, err
 	}
-	if written != n {
+	if written != len(prefix) {
 		return written, io.ErrShortWrite
 	}
 	k, err := w.Write(b)
@@ -82,14 +146,27 @@ func MarshalTo(w io.Writer, m Message) (int, error) {
 	return written + k, err
 }
 
+// Reader supports both the frame prefix and the message body.
+type Reader interface {
+	io.Reader
+	io.ByteReader
+}
+
+var ErrFrameSize = errors.New("staticproto: frame exceeds size limit")
+
 // UnmarshalFrom reads one varint-delimited message with a 4 MiB limit.
-func UnmarshalFrom(r *bufio.Reader, m Message) error {
-	n, err := binary.ReadUvarint(r)
+func UnmarshalFrom(r Reader, m Message) error { return UnmarshalOptions{}.UnmarshalFrom(r, m) }
+func (o UnmarshalOptions) UnmarshalFrom(r Reader, m Message) error {
+	n, err := wire.ReadVarint(r)
 	if err != nil {
 		return err
 	}
-	if n > 4<<20 {
-		return errors.New("staticproto: message exceeds 4 MiB")
+	limit := o.MaxSize
+	if limit == 0 {
+		limit = 4 << 20
+	}
+	if limit < -1 || n > uint64(^uint(0)>>1) || (limit >= 0 && n > uint64(limit)) {
+		return ErrFrameSize
 	}
 	b := make([]byte, int(n))
 	if _, err := io.ReadFull(r, b); err != nil {
@@ -98,8 +175,8 @@ func UnmarshalFrom(r *bufio.Reader, m Message) error {
 		}
 		return err
 	}
-	return Unmarshal(b, m)
+	return o.Unmarshal(b, m)
 }
 
-// Preserve the default recursion bound used by protowire.
-const RecursionLimit = protowire.DefaultRecursionLimit
+// Preserve the default recursion bound used by wire.
+const RecursionLimit = wire.DefaultRecursionLimit

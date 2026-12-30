@@ -5,7 +5,7 @@ package timestamppb
 
 import (
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 )
 
 // A Timestamp represents a point in time independent of any time zone or local
@@ -111,15 +111,16 @@ type Timestamp struct {
 	unknownFields []byte
 }
 
-func (*Timestamp) StaticName() string { return "google.protobuf.Timestamp" }
-func (x *Timestamp) Reset()           { *x = Timestamp{} }
-func (x *Timestamp) GetUnknown() []byte {
+func (x *Timestamp) Reset() { *x = Timestamp{} }
+func (x *Timestamp) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Timestamp) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Timestamp) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Timestamp) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Timestamp) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Timestamp) GetSeconds() int64 {
 	if x != nil {
 		return x.Seconds
@@ -138,53 +139,92 @@ func (x *Timestamp) GetNanos() int32 {
 func (x *Timestamp) SetNanos(v int32) {
 	x.Nanos = v
 }
+func (*Timestamp) ProtoNew() staticproto.Message { return new(Timestamp) }
+func (x *Timestamp) ProtoValid() bool            { return x != nil }
+func (x *Timestamp) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Timestamp)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.Seconds == y.Seconds) {
+		return false
+	}
+	if !(x.Nanos == y.Nanos) {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Timestamp) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Timestamp)
+	if y == nil {
+		return
+	}
+	if y.Seconds != 0 {
+		x.Seconds = y.Seconds
+	}
+	if y.Nanos != 0 {
+		x.Nanos = y.Nanos
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Timestamp) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Timestamp) Size() int {
+func (x *Timestamp) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Timestamp) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Seconds != 0 {
 		n += 1
-		n += protowire.SizeVarint(uint64(x.Seconds))
+		n += wire.SizeVarint(uint64(x.Seconds))
 	}
 	if x.Nanos != 0 {
 		n += 1
-		n += protowire.SizeVarint(uint64(x.Nanos))
+		n += wire.SizeVarint(uint64(x.Nanos))
 	}
 	return n
 }
 func (x *Timestamp) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Timestamp) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Seconds != 0 {
-		b = staticproto.AppendVarint(b, "\b", uint64(x.Seconds))
+		b = staticproto.AppendVarint(b, 1, uint64(x.Seconds))
 	}
 	if x.Nanos != 0 {
-		b = staticproto.AppendVarint(b, "\x10", uint64(x.Nanos))
+		b = staticproto.AppendVarint(b, 2, uint64(x.Nanos))
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Timestamp) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Timestamp) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Timestamp) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Timestamp) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Timestamp) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -201,10 +241,12 @@ func (x *Timestamp) UnmarshalMerge(b []byte, depth int) error {
 			x.SetNanos(int32(d.Bits))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Timestamp) CheckInitialized() error {
+func (x *Timestamp) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	return nil
 }

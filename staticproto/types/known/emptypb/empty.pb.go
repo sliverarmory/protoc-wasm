@@ -18,17 +18,44 @@ type Empty struct {
 	unknownFields []byte
 }
 
-func (*Empty) StaticName() string { return "google.protobuf.Empty" }
-func (x *Empty) Reset()           { *x = Empty{} }
-func (x *Empty) GetUnknown() []byte {
+func (x *Empty) Reset() { *x = Empty{} }
+func (x *Empty) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Empty) SetUnknown(v []byte)      { x.unknownFields = v }
+func (x *Empty) ProtoSetUnknown(v []byte)    { x.unknownFields = v }
+func (x *Empty) GetUnknown() []byte          { return x.ProtoUnknown() }
+func (x *Empty) SetUnknown(v []byte)         { x.ProtoSetUnknown(v) }
+func (*Empty) ProtoNew() staticproto.Message { return new(Empty) }
+func (x *Empty) ProtoValid() bool            { return x != nil }
+func (x *Empty) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Empty)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Empty) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Empty)
+	if y == nil {
+		return
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Empty) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Empty) Size() int {
+func (x *Empty) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Empty) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
@@ -36,36 +63,39 @@ func (x *Empty) Size() int {
 	return n
 }
 func (x *Empty) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Empty) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Empty) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Empty) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Empty) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Empty) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Empty) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Empty) CheckInitialized() error {
+func (x *Empty) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	return nil
 }

@@ -2,8 +2,9 @@ package staticproto
 
 import (
 	"errors"
+	"strconv"
 
-	"google.golang.org/protobuf/encoding/protowire"
+	"github.com/sliverarmory/protoc-wasm/staticproto/wire"
 )
 
 // Errors and wire helpers used by the generated codecs.
@@ -13,15 +14,15 @@ var (
 	ErrUTF8  = errors.New("staticproto: invalid UTF-8 string")
 )
 
-func Missing(name string) error {
-	return errors.New("staticproto: missing required field " + name)
+func Missing(num wire.Number) error {
+	return errors.New("staticproto: missing required field " + strconv.Itoa(int(num)))
 }
 
 // StartBytes writes the tag and reserves space for a length prefix.
 //
 //go:noinline
-func StartBytes(b []byte, tag string) ([]byte, int) {
-	b = append(b, tag...)
+func StartBytes(b []byte, num wire.Number) ([]byte, int) {
+	b = wire.AppendTag(b, num, wire.BytesType)
 	return append(b, 0), len(b)
 }
 
@@ -33,10 +34,10 @@ func FinishBytes(b []byte, start int) []byte {
 		b[start] = byte(n)
 		return b
 	}
-	width := protowire.SizeVarint(n)
+	width := wire.SizeVarint(n)
 	b = append(b, make([]byte, width-1)...)
 	copy(b[start+width:], b[start+1:])
-	protowire.AppendVarint(b[:start], n)
+	wire.AppendVarint(b[:start], n)
 	return b
 }
 
@@ -45,8 +46,8 @@ func FinishBytes(b []byte, start int) []byte {
 type Decoder struct {
 	Rest   []byte
 	Raw    []byte
-	Number protowire.Number
-	Type   protowire.Type
+	Number wire.Number
+	Type   wire.Type
 	Bits   uint64
 	Bytes  []byte
 	Err    error
@@ -56,9 +57,9 @@ func (d *Decoder) Next() bool {
 	if len(d.Rest) == 0 || d.Err != nil {
 		return false
 	}
-	num, typ, n := protowire.ConsumeTag(d.Rest)
+	num, typ, n := wire.ConsumeTag(d.Rest)
 	if n < 0 {
-		d.Err = protowire.ParseError(n)
+		d.Err = wire.ParseError(n)
 		return false
 	}
 	if !num.IsValid() {
@@ -69,24 +70,24 @@ func (d *Decoder) Next() bool {
 	b := d.Rest[n:]
 	var k int
 	switch typ {
-	case protowire.VarintType:
-		d.Bits, k = protowire.ConsumeVarint(b)
-	case protowire.Fixed32Type:
+	case wire.VarintType:
+		d.Bits, k = wire.ConsumeVarint(b)
+	case wire.Fixed32Type:
 		var v uint32
-		v, k = protowire.ConsumeFixed32(b)
+		v, k = wire.ConsumeFixed32(b)
 		d.Bits = uint64(v)
-	case protowire.Fixed64Type:
-		d.Bits, k = protowire.ConsumeFixed64(b)
-	case protowire.BytesType:
-		d.Bytes, k = protowire.ConsumeBytes(b)
-	case protowire.StartGroupType:
-		d.Bytes, k = protowire.ConsumeGroup(num, b)
+	case wire.Fixed64Type:
+		d.Bits, k = wire.ConsumeFixed64(b)
+	case wire.BytesType:
+		d.Bytes, k = wire.ConsumeBytes(b)
+	case wire.StartGroupType:
+		d.Bytes, k = wire.ConsumeGroup(num, b)
 	default:
 		d.Err = errors.New("staticproto: invalid wire type or unexpected end group")
 		return false
 	}
 	if k < 0 {
-		d.Err = protowire.ParseError(k)
+		d.Err = wire.ParseError(k)
 		return false
 	}
 	d.Raw, d.Rest = d.Rest[:n+k], b[k:]
@@ -94,7 +95,7 @@ func (d *Decoder) Next() bool {
 }
 
 // Keep slice growth here, out of the generated code for each field.
-// Known fields pass a precomputed wire tag or an empty tag for packed items.
+// Field zero denotes an untagged item inside a packed field.
 //
 //go:noinline
 func AppendUnknown(b, raw []byte) []byte {
@@ -102,33 +103,48 @@ func AppendUnknown(b, raw []byte) []byte {
 }
 
 //go:noinline
-func AppendVarint(b []byte, tag string, v uint64) []byte {
-	return protowire.AppendVarint(append(b, tag...), v)
+func AppendVarint(b []byte, num wire.Number, v uint64) []byte {
+	if num != 0 {
+		b = wire.AppendTag(b, num, wire.VarintType)
+	}
+	return wire.AppendVarint(b, v)
 }
 
 //go:noinline
-func AppendFixed32(b []byte, tag string, v uint32) []byte {
-	return protowire.AppendFixed32(append(b, tag...), v)
+func AppendFixed32(b []byte, num wire.Number, v uint32) []byte {
+	if num != 0 {
+		b = wire.AppendTag(b, num, wire.Fixed32Type)
+	}
+	return wire.AppendFixed32(b, v)
 }
 
 //go:noinline
-func AppendFixed64(b []byte, tag string, v uint64) []byte {
-	return protowire.AppendFixed64(append(b, tag...), v)
+func AppendFixed64(b []byte, num wire.Number, v uint64) []byte {
+	if num != 0 {
+		b = wire.AppendTag(b, num, wire.Fixed64Type)
+	}
+	return wire.AppendFixed64(b, v)
 }
 
 //go:noinline
-func AppendBytes(b []byte, tag string, v []byte) []byte {
-	return protowire.AppendBytes(append(b, tag...), v)
+func AppendBytes(b []byte, num wire.Number, v []byte) []byte {
+	if num != 0 {
+		b = wire.AppendTag(b, num, wire.BytesType)
+	}
+	return wire.AppendBytes(b, v)
 }
 
 //go:noinline
-func AppendString(b []byte, tag string, v string) []byte {
-	return protowire.AppendString(append(b, tag...), v)
+func AppendString(b []byte, num wire.Number, v string) []byte {
+	if num != 0 {
+		b = wire.AppendTag(b, num, wire.BytesType)
+	}
+	return wire.AppendString(b, v)
 }
 
 // AppendScalars accepts either a packed list or a single unpacked value.
 // The generated caller has already checked for the two allowed wire types.
-func AppendScalars[T any](dst []T, d *Decoder, typ protowire.Type, convert func(uint64) T) []T {
+func AppendScalars[T any](dst []T, d *Decoder, typ wire.Type, convert func(uint64) T) []T {
 	if d.Type == typ {
 		return append(dst, convert(d.Bits))
 	}
@@ -136,17 +152,17 @@ func AppendScalars[T any](dst []T, d *Decoder, typ protowire.Type, convert func(
 		var bits uint64
 		var n int
 		switch typ {
-		case protowire.Fixed32Type:
+		case wire.Fixed32Type:
 			var v uint32
-			v, n = protowire.ConsumeFixed32(b)
+			v, n = wire.ConsumeFixed32(b)
 			bits = uint64(v)
-		case protowire.Fixed64Type:
-			bits, n = protowire.ConsumeFixed64(b)
+		case wire.Fixed64Type:
+			bits, n = wire.ConsumeFixed64(b)
 		default:
-			bits, n = protowire.ConsumeVarint(b)
+			bits, n = wire.ConsumeVarint(b)
 		}
 		if n < 0 {
-			d.Err = protowire.ParseError(n)
+			d.Err = wire.ParseError(n)
 			break
 		}
 		dst = append(dst, convert(bits))

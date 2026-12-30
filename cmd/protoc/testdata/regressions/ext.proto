@@ -1,0 +1,30 @@
+syntax = "proto2";
+
+package regressions.ext;
+
+message Container {
+  extensions 100 to 199;
+}
+
+message Pair {
+  required uint32 id = 1;
+  required string name = 2;
+}
+
+extend Container {
+  optional Pair detail = 100;
+}
+
+extend Container {
+  repeated sint32 deltas = 101 [packed = true];
+  optional string comment = 102;
+}
+
+message Defaults {
+  optional string label = 1 [default = "runtime text"];
+  optional bytes data = 2 [default = "\000\377abc"];
+}
+
+message Nested {
+  optional Container child = 1;
+}

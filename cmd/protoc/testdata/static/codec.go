@@ -1,11 +1,9 @@
 package compat
 
 import (
-	"reflect"
+	"os"
 	"testing"
 
-	"github.com/google/go-cmp/cmp"
-	"github.com/google/go-cmp/cmp/cmpopts"
 	proto "github.com/sliverarmory/protoc-wasm/staticproto"
 	"github.com/sliverarmory/protoc-wasm/staticproto/types/known/anypb"
 	"github.com/sliverarmory/protoc-wasm/staticproto/types/known/durationpb"
@@ -21,11 +19,13 @@ type timestamp = timestamppb.Timestamp
 var (
 	newStruct   = structpb.NewStruct
 	newDuration = durationpb.New
-	pack        = anypb.New
+	stopURL     = os.Getenv("COMPAT_STOP_URL")
 	writeFrame  = proto.MarshalTo
 	readFrame   = proto.UnmarshalFrom
 )
 
+func init()                              { Default_Legacy_Label = os.Getenv("COMPAT_DEFAULT_LABEL") }
+func pack(m message) (*anypb.Any, error) { return anypb.New(stopURL, m) }
 func setTrace(t *testing.T, m *Legacy, data []byte) {
 	t.Helper()
 	if err := proto.SetExtension(m, E_Trace, data); err != nil {
@@ -34,25 +34,23 @@ func setTrace(t *testing.T, m *Legacy, data []byte) {
 }
 
 func getTrace(m *Legacy) []byte { return proto.GetExtension(m, E_Trace) }
-func unknown(m *BatchV1) []byte { return m.GetUnknown() }
+func unknown(m *BatchV1) []byte { return m.ProtoUnknown() }
 
 func unpackStop(a *anypb.Any) (message, error) {
 	stop := new(Route_Segment_Stop)
-	return stop, a.UnmarshalTo(stop)
+	return stop, a.UnmarshalTo(stopURL, stop)
 }
 
 func check(t *testing.T, got, want message) {
 	t.Helper()
-	// Compare actual fields, including private presence and unknown bytes.
-	// An encoded byte comparison would depend on map iteration order.
-	if diff := cmp.Diff(want, got, cmpopts.EquateNaNs(), cmpopts.EquateEmpty(), cmp.Exporter(func(reflect.Type) bool { return true })); diff != "" {
-		t.Fatalf("%T fields differ (-want +got):\n%s", got, diff)
+	if !proto.Equal(got, want) {
+		t.Fatalf("%T fields differ", got)
 	}
 }
 
 func checkRelay(t *testing.T, got, want *BatchV1) {
 	t.Helper()
-	defer got.SetUnknown(got.GetUnknown())
-	got.SetUnknown(nil)
+	defer got.ProtoSetUnknown(got.ProtoUnknown())
+	got.ProtoSetUnknown(nil)
 	check(t, got, want)
 }

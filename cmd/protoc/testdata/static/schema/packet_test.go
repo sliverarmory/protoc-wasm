@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"math"
-	"reflect"
+	"slices"
 	"testing"
 
 	"example.org/static/base"
@@ -12,6 +12,7 @@ import (
 )
 
 func TestStaticRoundTrip(t *testing.T) {
+	Default_Packet_Name = "default"
 	in := &Packet{
 		Pair:  &base.Pair{Left: proto.Int32(-1), Right: proto.Int32(0), Extra: &base.Pair_Extra{Payload: bytes.Repeat([]byte{1}, 16384)}},
 		Flags: []bool{false, true, true}, Values: []int32{math.MinInt32, -1, 0, math.MaxInt32}, Deltas: []int64{math.MinInt64, -1, 0, math.MaxInt64},
@@ -27,7 +28,7 @@ func TestStaticRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	clear(b)
-	if !reflect.DeepEqual(in, got) || !got.HasBlob() || got.GetName() != "default" || !math.Signbit(float64(got.GetRatio())) {
+	if !proto.Equal(in, got) || !got.HasBlob() || got.GetName() != "default" || !math.Signbit(float64(got.GetRatio())) {
 		t.Fatal("round trip, reset, input isolation, -0, or oneof presence")
 	}
 }
@@ -72,12 +73,13 @@ func TestMixedPackingAndUnknown(t *testing.T) {
 		t.Fatal(err)
 	}
 	clear(b)
-	if !reflect.DeepEqual(p.Flags, []bool{true, false, true}) || !reflect.DeepEqual(p.Deltas, []int64{-1, 1, 0}) || !bytes.Equal(p.GetUnknown(), []byte{8, 1}) {
+	if !slices.Equal(p.Flags, []bool{true, false, true}) || !slices.Equal(p.Deltas, []int64{-1, 1, 0}) || !bytes.Equal(p.GetUnknown(), []byte{8, 1}) {
 		t.Fatal("lost packed or unknown fields")
 	}
 }
 
 func TestExtensions(t *testing.T) {
+	Default_Label = "absent"
 	pair := &base.Pair{Left: proto.Int32(0), Right: proto.Int32(1)}
 	// Preserve an unknown tag and a wrong-wire-type occurrence of field 100.
 	unknown := []byte{80, 1, 0xa0, 6, 1}
@@ -103,7 +105,7 @@ func TestExtensions(t *testing.T) {
 	if err := proto.Unmarshal(b, got); err != nil {
 		t.Fatal(err)
 	}
-	if !proto.HasExtension(got, E_Label) || proto.GetExtension(got, E_Label) != "replacement" || !reflect.DeepEqual(proto.GetExtension(got, E_Numbers), []uint32{0, math.MaxUint32}) || proto.GetExtension(got, E_Linked).GetLeft() != -3 {
+	if !proto.HasExtension(got, E_Label) || proto.GetExtension(got, E_Label) != "replacement" || !slices.Equal(proto.GetExtension(got, E_Numbers), []uint32{0, math.MaxUint32}) || proto.GetExtension(got, E_Linked).GetLeft() != -3 {
 		t.Fatal("extension round trip")
 	}
 	if err := proto.ClearExtension(got, E_Label); err != nil || proto.HasExtension(got, E_Label) || !bytes.HasPrefix(got.GetUnknown(), unknown) {
@@ -111,14 +113,22 @@ func TestExtensions(t *testing.T) {
 	}
 	// An empty embedded Pair is missing both required fields.
 	got.SetUnknown([]byte{0xb2, 6, 0})
+	if _, err := proto.ReadExtension(got, E_Linked); err == nil {
+		t.Fatal("strict read accepted an incomplete extension")
+	}
+	if partial := proto.GetExtension(got, E_Linked); partial == nil || proto.CheckInitialized(partial) == nil {
+		t.Fatal("expected an uninitialized partial message")
+	}
+	// The embedded Pair ends in a truncated varint. Neither API may accept it.
+	got.SetUnknown([]byte{0xb2, 6, 1, 0x80})
 	if _, err := proto.ReadExtension(got, E_Linked); err == nil || proto.GetExtension(got, E_Linked) != nil {
-		t.Fatal("invalid extension was not rejected on read")
+		t.Fatal("malformed extension was not rejected on read")
 	}
 }
 
 func TestSharedCodecs(t *testing.T) {
-	if new(Stamp).GetOffset() != 1 || new(StampCopy).GetOffset() != 2 || new(StampCopy).StaticName() != "sample.StampCopy" {
-		t.Fatal("lost per-type default or name")
+	if new(Stamp).GetOffset() != 1 || new(StampCopy).GetOffset() != 2 {
+		t.Fatal("lost per-type default")
 	}
 	for _, tc := range []struct {
 		message proto.Message

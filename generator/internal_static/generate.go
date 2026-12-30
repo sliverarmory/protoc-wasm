@@ -14,7 +14,7 @@ import (
 
 const (
 	runtimePath protogen.GoImportPath = "github.com/sliverarmory/protoc-wasm/staticproto"
-	wirePath    protogen.GoImportPath = "google.golang.org/protobuf/encoding/protowire"
+	wirePath    protogen.GoImportPath = runtimePath + "/wire"
 )
 
 // ImportPath redirects the standard well-known types to their static equivalents.
@@ -30,6 +30,7 @@ func ImportPath(p protogen.GoImportPath) protogen.GoImportPath {
 }
 
 func Generate(gen *protogen.Plugin) error {
+	keys := localExtensions(gen)
 	for _, file := range gen.Files {
 		if !file.Generate {
 			continue
@@ -43,12 +44,16 @@ func Generate(gen *protogen.Plugin) error {
 		g.P("// source: ", file.Desc.Path())
 		g.P()
 		g.P("package ", file.GoPackageName)
+		bindImports(g, file)
+		if err := genPublicImports(gen, g, file); err != nil {
+			return err
+		}
 		for _, e := range file.Enums {
 			genEnum(g, e)
 		}
 		shared := make(map[string]protogen.GoIdent)
 		for _, m := range file.Messages {
-			if err := generateMessage(g, m, shared); err != nil {
+			if err := generateMessage(g, m, shared, keys); err != nil {
 				return err
 			}
 		}
@@ -61,7 +66,7 @@ func Generate(gen *protogen.Plugin) error {
 	return nil
 }
 
-func generateMessage(g *protogen.GeneratedFile, m *protogen.Message, shared map[string]protogen.GoIdent) error {
+func generateMessage(g *protogen.GeneratedFile, m *protogen.Message, shared map[string]protogen.GoIdent, keys map[*protogen.Message][]*protogen.Extension) error {
 	if m.Desc.IsMapEntry() {
 		return nil
 	}
@@ -78,6 +83,8 @@ func generateMessage(g *protogen.GeneratedFile, m *protogen.Message, shared map[
 	}
 	genMessage(g, m)
 	c := codec{g}
+	c.extensionKeys(m, keys[m])
+	c.operations(m)
 	key := codecKey(m)
 	if first, ok := shared[key]; ok {
 		c.forward(m.GoIdent, first)
@@ -97,7 +104,7 @@ func generateMessage(g *protogen.GeneratedFile, m *protogen.Message, shared map[
 		}
 	}
 	for _, child := range m.Messages {
-		if err := generateMessage(g, child, shared); err != nil {
+		if err := generateMessage(g, child, shared, keys); err != nil {
 			return err
 		}
 	}
@@ -124,13 +131,15 @@ func checkFieldType(f *protogen.Field) error {
 
 // Share codecs within a file for identical scalar layouts. The Go compiler
 // checks the pointer conversion, but wire numbers, encoding, presence and
-// validation rules must also match. Required-field errors include the name
-// of the enclosing type, so they need their own codec.
+// validation rules must also match. Keep extension keys type-specific.
 func codecKey(m *protogen.Message) string {
+	if extendable(m) {
+		return ""
+	}
 	var key strings.Builder
 	for _, f := range m.Fields {
 		d := f.Desc
-		if f.Message != nil || f.Enum != nil || realOneof(f) || d.Cardinality() == protoreflect.Required {
+		if f.Message != nil || f.Enum != nil || realOneof(f) {
 			return ""
 		}
 		fmt.Fprintf(&key, "%s/%d/%d/%d/%t/%t/%t;", f.GoName, d.Number(), d.Kind(),
@@ -142,10 +151,14 @@ func codecKey(m *protogen.Message) string {
 func (c codec) forward(name, first protogen.GoIdent) {
 	c.P("func (x *", name, ") Marshal() ([]byte,error) { return (*", first, ")(x).Marshal() }")
 	c.P("func (x *", name, ") Size() int { return (*", first, ")(x).Size() }")
+	c.P("func (x *", name, ") ProtoSize(o ", c.rt("MarshalOptions"), ") int { return (*", first, ")(x).ProtoSize(o) }")
 	c.P("func (x *", name, ") MarshalAppend(b []byte) ([]byte,error) { return (*", first, ")(x).MarshalAppend(b) }")
 	c.P("func (x *", name, ") Unmarshal(b []byte) error { return (*", first, ")(x).Unmarshal(b) }")
 	c.P("func (x *", name, ") UnmarshalMerge(b []byte, depth int) error { return (*", first, ")(x).UnmarshalMerge(b,depth) }")
 	c.P("func (x *", name, ") CheckInitialized() error { return (*", first, ")(x).CheckInitialized() }")
+	c.P("func (x *", name, ") ProtoMarshal(b []byte,o ", c.rt("MarshalOptions"), ")([]byte,error){return (*", first, ")(x).ProtoMarshal(b,o)}")
+	c.P("func (x *", name, ") ProtoUnmarshal(b []byte,o ", c.rt("UnmarshalOptions"), ")error{return (*", first, ")(x).ProtoUnmarshal(b,o)}")
+	c.P("func (x *", name, ") ProtoCheck(o ", c.rt("UnmarshalOptions"), ")error{return (*", first, ")(x).ProtoCheck(o)}")
 }
 
 // codec keeps the same import aliases for every emitted operation.

@@ -13,8 +13,10 @@ same flags and callback.
 The default `--go_opt=mode=upstream` uses `internal_gengo`.
 `--go_opt=mode=static` selects [internal_static](internal_static), which emits
 typed structs and binary codecs for [staticproto](../staticproto). The
-generator reads descriptors at generation time. Only wire operations and
-typed field access are needed at runtime. After changing static output,
+generator reads descriptors at generation time. Static output uses numeric
+tags and typed field operations. Keep schema names and string or byte defaults
+out of generated literals. The caller supplies these values as described in
+the [static API guide](../README.md#static-go-messages). After changing static output,
 run `./tools/update-static-types.sh` and `go test ./...` from the repository
 root to regenerate the static well-known types and compatibility examples,
 then check both backends against upstream.

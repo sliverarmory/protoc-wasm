@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package regressions.api;
+
+import public "x.proto";
+import "child.proto";
+
+// These package names also occur as a receiver and a local in generated Go.
+message Envelope {
+  regressions.x.Item item = 1;
+  oneof body {
+    regressions.child.Detail detail = 2;
+    bytes raw = 3;
+  }
+}
+
+message Collision {
+  bytes unknown = 1;
+  uint64 size = 2;
+  bytes marshal_append = 3;
+}

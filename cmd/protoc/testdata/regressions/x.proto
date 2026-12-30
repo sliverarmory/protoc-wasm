@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package regressions.x;
+
+enum State {
+  UNSET = 0;
+  READY = 1;
+}
+
+message Item {
+  State state = 1;
+  oneof value {
+    string text = 2;
+    int32 number = 3;
+  }
+}

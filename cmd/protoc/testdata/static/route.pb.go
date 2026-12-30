@@ -4,10 +4,11 @@
 package compat
 
 import (
+	bytes "bytes"
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
 	durationpb "github.com/sliverarmory/protoc-wasm/staticproto/types/known/durationpb"
 	structpb "github.com/sliverarmory/protoc-wasm/staticproto/types/known/structpb"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 )
 
 type Route struct {
@@ -16,15 +17,16 @@ type Route struct {
 	unknownFields []byte
 }
 
-func (*Route) StaticName() string { return "compat.Route" }
-func (x *Route) Reset()           { *x = Route{} }
-func (x *Route) GetUnknown() []byte {
+func (x *Route) Reset() { *x = Route{} }
+func (x *Route) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Route) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Route) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Route) GetRoot() *Route_Segment {
 	if x != nil {
 		return x.Root
@@ -45,34 +47,81 @@ func (x *Route) GetAttributes() *structpb.Struct {
 func (x *Route) SetAttributes(v *structpb.Struct) {
 	x.Attributes = v
 }
-func (x *Route) HasAttributes() bool      { return x != nil && x.Attributes != nil }
-func (x *Route) ClearAttributes()         { x.Attributes = nil }
+func (x *Route) HasAttributes() bool         { return x != nil && x.Attributes != nil }
+func (x *Route) ClearAttributes()            { x.Attributes = nil }
+func (*Route) ProtoNew() staticproto.Message { return new(Route) }
+func (x *Route) ProtoValid() bool            { return x != nil }
+func (x *Route) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Route)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.Root.ProtoEqual(y.Root)) {
+		return false
+	}
+	if !(x.Attributes.ProtoEqual(y.Attributes)) {
+		return false
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Route) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Route)
+	if y == nil {
+		return
+	}
+	if y.Root != nil {
+		if x.Root == nil {
+			x.Root = new(Route_Segment)
+		}
+		x.Root.ProtoMerge(y.Root)
+	}
+	if y.Attributes != nil {
+		if x.Attributes == nil {
+			x.Attributes = new(structpb.Struct)
+		}
+		x.Attributes.ProtoMerge(y.Attributes)
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Route) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Route) Size() int {
+func (x *Route) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Route) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Root != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Root.Size())
+		n += wire.SizeBytes(x.Root.ProtoSize(o))
 	}
 	if x.Attributes != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Attributes.Size())
+		n += wire.SizeBytes(x.Attributes.ProtoSize(o))
 	}
 	return n
 }
 func (x *Route) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Route) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Root != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\n")
+			b, start = staticproto.StartBytes(b, 1)
 			var err error
-			b, err = x.Root.MarshalAppend(b)
+			b, err = x.Root.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -82,9 +131,9 @@ func (x *Route) MarshalAppend(b []byte) ([]byte, error) {
 	if x.Attributes != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = x.Attributes.MarshalAppend(b)
+			b, err = x.Attributes.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -93,25 +142,23 @@ func (x *Route) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Route) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Route) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Route) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Route) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Route) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -122,7 +169,7 @@ func (x *Route) UnmarshalMerge(b []byte, depth int) error {
 			if x.Root == nil {
 				x.Root = new(Route_Segment)
 			}
-			if err := x.Root.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Root.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -133,26 +180,28 @@ func (x *Route) UnmarshalMerge(b []byte, depth int) error {
 			if x.Attributes == nil {
 				x.Attributes = new(structpb.Struct)
 			}
-			if err := x.Attributes.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Attributes.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Route) CheckInitialized() error {
+func (x *Route) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	if child := x.GetRoot(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetAttributes(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -165,15 +214,16 @@ type Route_Segment struct {
 	unknownFields []byte
 }
 
-func (*Route_Segment) StaticName() string { return "compat.Route.Segment" }
-func (x *Route_Segment) Reset()           { *x = Route_Segment{} }
-func (x *Route_Segment) GetUnknown() []byte {
+func (x *Route_Segment) Reset() { *x = Route_Segment{} }
+func (x *Route_Segment) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Route_Segment) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route_Segment) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route_Segment) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Route_Segment) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Route_Segment) GetStops() []*Route_Segment_Stop {
 	if x != nil {
 		return x.Stops
@@ -192,52 +242,113 @@ func (x *Route_Segment) GetBranches() map[int64]*Route_Segment {
 func (x *Route_Segment) SetBranches(v map[int64]*Route_Segment) {
 	x.Branches = v
 }
+func (*Route_Segment) ProtoNew() staticproto.Message { return new(Route_Segment) }
+func (x *Route_Segment) ProtoValid() bool            { return x != nil }
+func (x *Route_Segment) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Route_Segment)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if len(x.Stops) != len(y.Stops) {
+		return false
+	}
+	for i, a := range x.Stops {
+		if !(staticproto.EqualElement(a, y.Stops[i])) {
+			return false
+		}
+	}
+	if len(x.Branches) != len(y.Branches) {
+		return false
+	}
+	for k, a := range x.Branches {
+		b, ok := y.Branches[k]
+		if !ok || !(staticproto.EqualElement(a, b)) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Route_Segment) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Route_Segment)
+	if y == nil {
+		return
+	}
+	for _, v := range y.Stops {
+		child := new(Route_Segment_Stop)
+		child.ProtoMerge(v)
+		x.Stops = append(x.Stops, child)
+	}
+	if len(y.Branches) != 0 {
+		if x.Branches == nil {
+			x.Branches = make(map[int64]*Route_Segment, len(y.Branches))
+		}
+		for k, v := range y.Branches {
+			child := new(Route_Segment)
+			child.ProtoMerge(v)
+			x.Branches[k] = child
+		}
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Route_Segment) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Route_Segment) Size() int {
+func (x *Route_Segment) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Route_Segment) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	for _, item := range x.Stops {
 		n += 1
-		n += protowire.SizeBytes(item.Size())
+		n += wire.SizeBytes(item.ProtoSize(o))
 	}
 	for k, v := range x.Branches {
 		n += 1
 		before := n
 		n += 1
-		n += protowire.SizeVarint(uint64(k))
+		n += wire.SizeVarint(uint64(k))
 		n += 1
-		n += protowire.SizeBytes(v.Size())
-		n += protowire.SizeVarint(uint64(n - before))
+		n += wire.SizeBytes(v.ProtoSize(o))
+		n += wire.SizeVarint(uint64(n - before))
 	}
 	return n
 }
 func (x *Route_Segment) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Route_Segment) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	for _, item := range x.Stops {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\n")
+			b, start = staticproto.StartBytes(b, 1)
 			var err error
-			b, err = item.MarshalAppend(b)
+			b, err = item.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
 			b = staticproto.FinishBytes(b, start)
 		}
 	}
-	for k, v := range x.Branches {
+	for k, v := range staticproto.Entries(x.Branches, o.Deterministic) {
 		var start int
-		b, start = staticproto.StartBytes(b, "\x12")
-		b = staticproto.AppendVarint(b, "\b", uint64(k))
+		b, start = staticproto.StartBytes(b, 2)
+		b = staticproto.AppendVarint(b, 1, uint64(k))
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = v.MarshalAppend(b)
+			b, err = v.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -247,25 +358,23 @@ func (x *Route_Segment) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Route_Segment) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Route_Segment) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Route_Segment) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Route_Segment) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Route_Segment) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -274,7 +383,7 @@ func (x *Route_Segment) UnmarshalMerge(b []byte, depth int) error {
 				break
 			}
 			item := new(Route_Segment_Stop)
-			if err := item.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := item.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			x.Stops = append(x.Stops, item)
@@ -291,7 +400,7 @@ func (x *Route_Segment) UnmarshalMerge(b []byte, depth int) error {
 				case entry.Number == 1 && entry.Type == 0:
 					k = int64(entry.Bits)
 				case entry.Number == 2 && entry.Type == 2:
-					if err := v.UnmarshalMerge(entry.Bytes, depth-1); err != nil {
+					if err := v.ProtoUnmarshal(entry.Bytes, o); err != nil {
 						return err
 					}
 				}
@@ -305,21 +414,23 @@ func (x *Route_Segment) UnmarshalMerge(b []byte, depth int) error {
 			x.Branches[k] = v
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Route_Segment) CheckInitialized() error {
+func (x *Route_Segment) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Stops {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	for _, child := range x.Branches {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -333,15 +444,16 @@ type Route_Segment_Stop struct {
 	unknownFields []byte
 }
 
-func (*Route_Segment_Stop) StaticName() string { return "compat.Route.Segment.Stop" }
-func (x *Route_Segment_Stop) Reset()           { *x = Route_Segment_Stop{} }
-func (x *Route_Segment_Stop) GetUnknown() []byte {
+func (x *Route_Segment_Stop) Reset() { *x = Route_Segment_Stop{} }
+func (x *Route_Segment_Stop) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Route_Segment_Stop) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route_Segment_Stop) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Route_Segment_Stop) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Route_Segment_Stop) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 
 type isRoute_Segment_Stop_Event interface{ isRoute_Segment_Stop_Event() }
 type Route_Segment_Stop_State struct{ State Record_State }
@@ -442,44 +554,121 @@ func (x *Route_Segment_Stop) ClearMarker() {
 		x.Event = nil
 	}
 }
+func (*Route_Segment_Stop) ProtoNew() staticproto.Message { return new(Route_Segment_Stop) }
+func (x *Route_Segment_Stop) ProtoValid() bool            { return x != nil }
+func (x *Route_Segment_Stop) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Route_Segment_Stop)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if !(x.Position.ProtoEqual(y.Position)) {
+		return false
+	}
+	if !(x.Elapsed.ProtoEqual(y.Elapsed)) {
+		return false
+	}
+	{
+		a, _ := x.Event.(*Route_Segment_Stop_State)
+		b, _ := y.Event.(*Route_Segment_Stop_State)
+		if (a == nil) != (b == nil) || a != nil && !(a.State == b.State) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Event.(*Route_Segment_Stop_Correction)
+		b, _ := y.Event.(*Route_Segment_Stop_Correction)
+		if (a == nil) != (b == nil) || a != nil && !(a.Correction == b.Correction) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Event.(*Route_Segment_Stop_Marker)
+		b, _ := y.Event.(*Route_Segment_Stop_Marker)
+		if (a == nil) != (b == nil) || a != nil && !(bytes.Equal(a.Marker, b.Marker)) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Route_Segment_Stop) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Route_Segment_Stop)
+	if y == nil {
+		return
+	}
+	if y.Position != nil {
+		if x.Position == nil {
+			x.Position = new(Record_Point)
+		}
+		x.Position.ProtoMerge(y.Position)
+	}
+	if y.Elapsed != nil {
+		if x.Elapsed == nil {
+			x.Elapsed = new(durationpb.Duration)
+		}
+		x.Elapsed.ProtoMerge(y.Elapsed)
+	}
+	if v, _ := y.Event.(*Route_Segment_Stop_State); v != nil {
+		x.Event = &Route_Segment_Stop_State{State: v.State}
+	}
+	if v, _ := y.Event.(*Route_Segment_Stop_Correction); v != nil {
+		x.Event = &Route_Segment_Stop_Correction{Correction: v.Correction}
+	}
+	if v, _ := y.Event.(*Route_Segment_Stop_Marker); v != nil {
+		x.Event = &Route_Segment_Stop_Marker{Marker: append([]byte{}, v.Marker...)}
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Route_Segment_Stop) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Route_Segment_Stop) Size() int {
+func (x *Route_Segment_Stop) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Route_Segment_Stop) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if x.Position != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Position.Size())
+		n += wire.SizeBytes(x.Position.ProtoSize(o))
 	}
 	if x.Elapsed != nil {
 		n += 1
-		n += protowire.SizeBytes(x.Elapsed.Size())
+		n += wire.SizeBytes(x.Elapsed.ProtoSize(o))
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_State); ok && one != nil {
 		n += 1
-		n += protowire.SizeVarint(uint64(one.State))
+		n += wire.SizeVarint(uint64(one.State))
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_Correction); ok && one != nil {
 		n += 1
-		n += protowire.SizeVarint(protowire.EncodeZigZag(int64(one.Correction)))
+		n += wire.SizeVarint(wire.EncodeZigZag(int64(one.Correction)))
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_Marker); ok && one != nil {
 		n += 1
-		n += protowire.SizeBytes(len(one.Marker))
+		n += wire.SizeBytes(len(one.Marker))
 	}
 	return n
 }
 func (x *Route_Segment_Stop) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Route_Segment_Stop) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if x.Position != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\n")
+			b, start = staticproto.StartBytes(b, 1)
 			var err error
-			b, err = x.Position.MarshalAppend(b)
+			b, err = x.Position.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -489,9 +678,9 @@ func (x *Route_Segment_Stop) MarshalAppend(b []byte) ([]byte, error) {
 	if x.Elapsed != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = x.Elapsed.MarshalAppend(b)
+			b, err = x.Elapsed.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -499,35 +688,33 @@ func (x *Route_Segment_Stop) MarshalAppend(b []byte) ([]byte, error) {
 		}
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_State); ok && one != nil {
-		b = staticproto.AppendVarint(b, "\x18", uint64(one.State))
+		b = staticproto.AppendVarint(b, 3, uint64(one.State))
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_Correction); ok && one != nil {
-		b = staticproto.AppendVarint(b, " ", protowire.EncodeZigZag(int64(one.Correction)))
+		b = staticproto.AppendVarint(b, 4, wire.EncodeZigZag(int64(one.Correction)))
 	}
 	if one, ok := x.Event.(*Route_Segment_Stop_Marker); ok && one != nil {
-		b = staticproto.AppendBytes(b, "*", one.Marker)
+		b = staticproto.AppendBytes(b, 5, one.Marker)
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Route_Segment_Stop) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Route_Segment_Stop) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Route_Segment_Stop) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Route_Segment_Stop) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Route_Segment_Stop) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -538,7 +725,7 @@ func (x *Route_Segment_Stop) UnmarshalMerge(b []byte, depth int) error {
 			if x.Position == nil {
 				x.Position = new(Record_Point)
 			}
-			if err := x.Position.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Position.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -549,7 +736,7 @@ func (x *Route_Segment_Stop) UnmarshalMerge(b []byte, depth int) error {
 			if x.Elapsed == nil {
 				x.Elapsed = new(durationpb.Duration)
 			}
-			if err := x.Elapsed.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := x.Elapsed.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -563,7 +750,7 @@ func (x *Route_Segment_Stop) UnmarshalMerge(b []byte, depth int) error {
 			if d.Type != 0 {
 				break
 			}
-			x.SetCorrection(int64(protowire.DecodeZigZag(d.Bits)))
+			x.SetCorrection(int64(wire.DecodeZigZag(d.Bits)))
 			continue
 		case 5:
 			if d.Type != 2 {
@@ -572,21 +759,23 @@ func (x *Route_Segment_Stop) UnmarshalMerge(b []byte, depth int) error {
 			x.SetMarker(append([]byte{}, d.Bytes...))
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Route_Segment_Stop) CheckInitialized() error {
+func (x *Route_Segment_Stop) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	if child := x.GetPosition(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetElapsed(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}

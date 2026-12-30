@@ -5,7 +5,7 @@ package structpb
 
 import (
 	staticproto "github.com/sliverarmory/protoc-wasm/staticproto"
-	protowire "google.golang.org/protobuf/encoding/protowire"
+	wire "github.com/sliverarmory/protoc-wasm/staticproto/wire"
 	math "math"
 	strconv "strconv"
 	utf8 "unicode/utf8"
@@ -29,10 +29,6 @@ const (
 
 func (v NullValue) Enum() *NullValue { return &v }
 func (v NullValue) String() string {
-	switch v {
-	case NullValue_NULL_VALUE:
-		return "NULL_VALUE"
-	}
 	return strconv.FormatInt(int64(v), 10)
 }
 
@@ -55,15 +51,16 @@ type Struct struct {
 	unknownFields []byte
 }
 
-func (*Struct) StaticName() string { return "google.protobuf.Struct" }
-func (x *Struct) Reset()           { *x = Struct{} }
-func (x *Struct) GetUnknown() []byte {
+func (x *Struct) Reset() { *x = Struct{} }
+func (x *Struct) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Struct) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Struct) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Struct) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Struct) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *Struct) GetFields() map[string]*Value {
 	if x != nil {
 		return x.Fields
@@ -73,8 +70,53 @@ func (x *Struct) GetFields() map[string]*Value {
 func (x *Struct) SetFields(v map[string]*Value) {
 	x.Fields = v
 }
+func (*Struct) ProtoNew() staticproto.Message { return new(Struct) }
+func (x *Struct) ProtoValid() bool            { return x != nil }
+func (x *Struct) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Struct)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if len(x.Fields) != len(y.Fields) {
+		return false
+	}
+	for k, a := range x.Fields {
+		b, ok := y.Fields[k]
+		if !ok || !(staticproto.EqualElement(a, b)) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Struct) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Struct)
+	if y == nil {
+		return
+	}
+	if len(y.Fields) != 0 {
+		if x.Fields == nil {
+			x.Fields = make(map[string]*Value, len(y.Fields))
+		}
+		for k, v := range y.Fields {
+			child := new(Value)
+			child.ProtoMerge(v)
+			x.Fields[k] = child
+		}
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Struct) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Struct) Size() int {
+func (x *Struct) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Struct) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
@@ -83,29 +125,32 @@ func (x *Struct) Size() int {
 		n += 1
 		before := n
 		n += 1
-		n += protowire.SizeBytes(len(k))
+		n += wire.SizeBytes(len(k))
 		n += 1
-		n += protowire.SizeBytes(v.Size())
-		n += protowire.SizeVarint(uint64(n - before))
+		n += wire.SizeBytes(v.ProtoSize(o))
+		n += wire.SizeVarint(uint64(n - before))
 	}
 	return n
 }
 func (x *Struct) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Struct) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
-	for k, v := range x.Fields {
+	for k, v := range staticproto.Entries(x.Fields, o.Deterministic) {
 		var start int
-		b, start = staticproto.StartBytes(b, "\n")
+		b, start = staticproto.StartBytes(b, 1)
 		if !utf8.ValidString(k) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "\n", k)
+		b = staticproto.AppendString(b, 1, k)
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\x12")
+			b, start = staticproto.StartBytes(b, 2)
 			var err error
-			b, err = v.MarshalAppend(b)
+			b, err = v.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -115,25 +160,23 @@ func (x *Struct) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Struct) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Struct) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Struct) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Struct) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Struct) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -152,7 +195,7 @@ func (x *Struct) UnmarshalMerge(b []byte, depth int) error {
 					}
 					k = string(entry.Bytes)
 				case entry.Number == 2 && entry.Type == 2:
-					if err := v.UnmarshalMerge(entry.Bytes, depth-1); err != nil {
+					if err := v.ProtoUnmarshal(entry.Bytes, o); err != nil {
 						return err
 					}
 				}
@@ -166,16 +209,18 @@ func (x *Struct) UnmarshalMerge(b []byte, depth int) error {
 			x.Fields[k] = v
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Struct) CheckInitialized() error {
+func (x *Struct) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Fields {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -194,15 +239,16 @@ type Value struct {
 	unknownFields []byte
 }
 
-func (*Value) StaticName() string { return "google.protobuf.Value" }
-func (x *Value) Reset()           { *x = Value{} }
-func (x *Value) GetUnknown() []byte {
+func (x *Value) Reset() { *x = Value{} }
+func (x *Value) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *Value) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *Value) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *Value) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *Value) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 
 type isValue_Kind interface{ isValue_Kind() }
 
@@ -344,15 +390,117 @@ func (x *Value) ClearListValue() {
 		x.Kind = nil
 	}
 }
+func (*Value) ProtoNew() staticproto.Message { return new(Value) }
+func (x *Value) ProtoValid() bool            { return x != nil }
+func (x *Value) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*Value)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	{
+		a, _ := x.Kind.(*Value_NullValue)
+		b, _ := y.Kind.(*Value_NullValue)
+		if (a == nil) != (b == nil) || a != nil && !(a.NullValue == b.NullValue) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Kind.(*Value_NumberValue)
+		b, _ := y.Kind.(*Value_NumberValue)
+		if (a == nil) != (b == nil) || a != nil && !(staticproto.EqualFloat(float64(a.NumberValue), float64(b.NumberValue), false)) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Kind.(*Value_StringValue)
+		b, _ := y.Kind.(*Value_StringValue)
+		if (a == nil) != (b == nil) || a != nil && !(a.StringValue == b.StringValue) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Kind.(*Value_BoolValue)
+		b, _ := y.Kind.(*Value_BoolValue)
+		if (a == nil) != (b == nil) || a != nil && !(a.BoolValue == b.BoolValue) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Kind.(*Value_StructValue)
+		b, _ := y.Kind.(*Value_StructValue)
+		if (a == nil) != (b == nil) || a != nil && !(staticproto.EqualElement(a.StructValue, b.StructValue)) {
+			return false
+		}
+	}
+	{
+		a, _ := x.Kind.(*Value_ListValue)
+		b, _ := y.Kind.(*Value_ListValue)
+		if (a == nil) != (b == nil) || a != nil && !(staticproto.EqualElement(a.ListValue, b.ListValue)) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *Value) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*Value)
+	if y == nil {
+		return
+	}
+	if v, _ := y.Kind.(*Value_NullValue); v != nil {
+		x.Kind = &Value_NullValue{NullValue: v.NullValue}
+	}
+	if v, _ := y.Kind.(*Value_NumberValue); v != nil {
+		x.Kind = &Value_NumberValue{NumberValue: v.NumberValue}
+	}
+	if v, _ := y.Kind.(*Value_StringValue); v != nil {
+		x.Kind = &Value_StringValue{StringValue: v.StringValue}
+	}
+	if v, _ := y.Kind.(*Value_BoolValue); v != nil {
+		x.Kind = &Value_BoolValue{BoolValue: v.BoolValue}
+	}
+	if v, _ := y.Kind.(*Value_StructValue); v != nil {
+		one, _ := x.Kind.(*Value_StructValue)
+		if one == nil {
+			one = new(Value_StructValue)
+			x.Kind = one
+		}
+		if one.StructValue == nil {
+			one.StructValue = new(Struct)
+		}
+		one.StructValue.ProtoMerge(v.StructValue)
+	}
+	if v, _ := y.Kind.(*Value_ListValue); v != nil {
+		one, _ := x.Kind.(*Value_ListValue)
+		if one == nil {
+			one = new(Value_ListValue)
+			x.Kind = one
+		}
+		if one.ListValue == nil {
+			one.ListValue = new(ListValue)
+		}
+		one.ListValue.ProtoMerge(v.ListValue)
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *Value) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *Value) Size() int {
+func (x *Value) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *Value) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	if one, ok := x.Kind.(*Value_NullValue); ok && one != nil {
 		n += 1
-		n += protowire.SizeVarint(uint64(one.NullValue))
+		n += wire.SizeVarint(uint64(one.NullValue))
 	}
 	if one, ok := x.Kind.(*Value_NumberValue); ok && one != nil {
 		n += 1
@@ -360,7 +508,7 @@ func (x *Value) Size() int {
 	}
 	if one, ok := x.Kind.(*Value_StringValue); ok && one != nil {
 		n += 1
-		n += protowire.SizeBytes(len(one.StringValue))
+		n += wire.SizeBytes(len(one.StringValue))
 	}
 	if one, ok := x.Kind.(*Value_BoolValue); ok && one != nil {
 		n += 1
@@ -368,39 +516,42 @@ func (x *Value) Size() int {
 	}
 	if one, ok := x.Kind.(*Value_StructValue); ok && one != nil {
 		n += 1
-		n += protowire.SizeBytes(one.StructValue.Size())
+		n += wire.SizeBytes(one.StructValue.ProtoSize(o))
 	}
 	if one, ok := x.Kind.(*Value_ListValue); ok && one != nil {
 		n += 1
-		n += protowire.SizeBytes(one.ListValue.Size())
+		n += wire.SizeBytes(one.ListValue.ProtoSize(o))
 	}
 	return n
 }
 func (x *Value) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *Value) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	if one, ok := x.Kind.(*Value_NullValue); ok && one != nil {
-		b = staticproto.AppendVarint(b, "\b", uint64(one.NullValue))
+		b = staticproto.AppendVarint(b, 1, uint64(one.NullValue))
 	}
 	if one, ok := x.Kind.(*Value_NumberValue); ok && one != nil {
-		b = staticproto.AppendFixed64(b, "\x11", math.Float64bits(one.NumberValue))
+		b = staticproto.AppendFixed64(b, 2, math.Float64bits(one.NumberValue))
 	}
 	if one, ok := x.Kind.(*Value_StringValue); ok && one != nil {
 		if !utf8.ValidString(one.StringValue) {
 			return b, staticproto.ErrUTF8
 		}
-		b = staticproto.AppendString(b, "\x1a", one.StringValue)
+		b = staticproto.AppendString(b, 3, one.StringValue)
 	}
 	if one, ok := x.Kind.(*Value_BoolValue); ok && one != nil {
-		b = staticproto.AppendVarint(b, " ", protowire.EncodeBool(one.BoolValue))
+		b = staticproto.AppendVarint(b, 4, wire.EncodeBool(one.BoolValue))
 	}
 	if one, ok := x.Kind.(*Value_StructValue); ok && one != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "*")
+			b, start = staticproto.StartBytes(b, 5)
 			var err error
-			b, err = one.StructValue.MarshalAppend(b)
+			b, err = one.StructValue.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -410,9 +561,9 @@ func (x *Value) MarshalAppend(b []byte) ([]byte, error) {
 	if one, ok := x.Kind.(*Value_ListValue); ok && one != nil {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "2")
+			b, start = staticproto.StartBytes(b, 6)
 			var err error
-			b, err = one.ListValue.MarshalAppend(b)
+			b, err = one.ListValue.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -421,25 +572,23 @@ func (x *Value) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *Value) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *Value) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *Value) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *Value) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *Value) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -479,7 +628,7 @@ func (x *Value) UnmarshalMerge(b []byte, depth int) error {
 				child = new(Struct)
 				x.SetStructValue(child)
 			}
-			if err := child.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := child.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
@@ -492,26 +641,28 @@ func (x *Value) UnmarshalMerge(b []byte, depth int) error {
 				child = new(ListValue)
 				x.SetListValue(child)
 			}
-			if err := child.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := child.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *Value) CheckInitialized() error {
+func (x *Value) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	if child := x.GetStructValue(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
 	if child := x.GetListValue(); child != nil {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}
@@ -525,15 +676,16 @@ type ListValue struct {
 	unknownFields []byte
 }
 
-func (*ListValue) StaticName() string { return "google.protobuf.ListValue" }
-func (x *ListValue) Reset()           { *x = ListValue{} }
-func (x *ListValue) GetUnknown() []byte {
+func (x *ListValue) Reset() { *x = ListValue{} }
+func (x *ListValue) ProtoUnknown() []byte {
 	if x == nil {
 		return nil
 	}
 	return x.unknownFields
 }
-func (x *ListValue) SetUnknown(v []byte) { x.unknownFields = v }
+func (x *ListValue) ProtoSetUnknown(v []byte) { x.unknownFields = v }
+func (x *ListValue) GetUnknown() []byte       { return x.ProtoUnknown() }
+func (x *ListValue) SetUnknown(v []byte)      { x.ProtoSetUnknown(v) }
 func (x *ListValue) GetValues() []*Value {
 	if x != nil {
 		return x.Values
@@ -543,28 +695,70 @@ func (x *ListValue) GetValues() []*Value {
 func (x *ListValue) SetValues(v []*Value) {
 	x.Values = v
 }
+func (*ListValue) ProtoNew() staticproto.Message { return new(ListValue) }
+func (x *ListValue) ProtoValid() bool            { return x != nil }
+func (x *ListValue) ProtoEqual(other staticproto.Message) bool {
+	y, ok := other.(*ListValue)
+	if !ok {
+		return false
+	}
+	if x == y {
+		return true
+	}
+	if x == nil || y == nil {
+		return false
+	}
+	if len(x.Values) != len(y.Values) {
+		return false
+	}
+	for i, a := range x.Values {
+		if !(staticproto.EqualElement(a, y.Values[i])) {
+			return false
+		}
+	}
+	return staticproto.EqualUnknown(x.unknownFields, y.unknownFields)
+}
+func (x *ListValue) ProtoMerge(src staticproto.Message) {
+	if x == nil {
+		panic(staticproto.ErrNil)
+	}
+	y := src.(*ListValue)
+	if y == nil {
+		return
+	}
+	for _, v := range y.Values {
+		child := new(Value)
+		child.ProtoMerge(v)
+		x.Values = append(x.Values, child)
+	}
+	x.unknownFields = staticproto.AppendUnknown(x.unknownFields, y.unknownFields)
+}
 func (x *ListValue) Marshal() ([]byte, error) { return staticproto.Marshal(x) }
-func (x *ListValue) Size() int {
+func (x *ListValue) Size() int                { return x.ProtoSize(staticproto.MarshalOptions{}) }
+func (x *ListValue) ProtoSize(o staticproto.MarshalOptions) int {
 	if x == nil {
 		return 0
 	}
 	n := len(x.unknownFields)
 	for _, item := range x.Values {
 		n += 1
-		n += protowire.SizeBytes(item.Size())
+		n += wire.SizeBytes(item.ProtoSize(o))
 	}
 	return n
 }
 func (x *ListValue) MarshalAppend(b []byte) ([]byte, error) {
+	return x.ProtoMarshal(b, staticproto.MarshalOptions{})
+}
+func (x *ListValue) ProtoMarshal(b []byte, o staticproto.MarshalOptions) ([]byte, error) {
 	if x == nil {
 		return b, nil
 	}
 	for _, item := range x.Values {
 		{
 			var start int
-			b, start = staticproto.StartBytes(b, "\n")
+			b, start = staticproto.StartBytes(b, 1)
 			var err error
-			b, err = item.MarshalAppend(b)
+			b, err = item.ProtoMarshal(b, o)
 			if err != nil {
 				return b, err
 			}
@@ -573,25 +767,23 @@ func (x *ListValue) MarshalAppend(b []byte) ([]byte, error) {
 	}
 	return staticproto.AppendUnknown(b, x.unknownFields), nil
 }
-func (x *ListValue) Unmarshal(b []byte) error {
-	if x == nil {
-		return staticproto.ErrNil
-	}
-	x.Reset()
-	if err := x.UnmarshalMerge(b, staticproto.RecursionLimit); err != nil {
-		return err
-	}
-	return x.CheckInitialized()
-}
+func (x *ListValue) Unmarshal(b []byte) error { return staticproto.Unmarshal(b, x) }
 
 // UnmarshalMerge merges partial wire data, deferring required-field checks to the caller.
 func (x *ListValue) UnmarshalMerge(b []byte, depth int) error {
+	return x.ProtoUnmarshal(b, staticproto.UnmarshalOptions{RecursionLimit: depth})
+}
+func (x *ListValue) CheckInitialized() error {
+	return x.ProtoCheck(staticproto.UnmarshalOptions{RecursionLimit: staticproto.RecursionLimit})
+}
+func (x *ListValue) ProtoUnmarshal(b []byte, o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return staticproto.ErrNil
 	}
-	if depth <= 0 {
+	if o.RecursionLimit <= 0 {
 		return staticproto.ErrDepth
 	}
+	o.RecursionLimit--
 	d := staticproto.Decoder{Rest: b}
 	for d.Next() {
 		switch d.Number {
@@ -600,22 +792,24 @@ func (x *ListValue) UnmarshalMerge(b []byte, depth int) error {
 				break
 			}
 			item := new(Value)
-			if err := item.UnmarshalMerge(d.Bytes, depth-1); err != nil {
+			if err := item.ProtoUnmarshal(d.Bytes, o); err != nil {
 				return err
 			}
 			x.Values = append(x.Values, item)
 			continue
 		}
-		x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		if !o.DiscardUnknown {
+			x.unknownFields = staticproto.AppendUnknown(x.unknownFields, d.Raw)
+		}
 	}
 	return d.Err
 }
-func (x *ListValue) CheckInitialized() error {
+func (x *ListValue) ProtoCheck(o staticproto.UnmarshalOptions) error {
 	if x == nil {
 		return nil
 	}
 	for _, child := range x.Values {
-		if err := child.CheckInitialized(); err != nil {
+		if err := child.ProtoCheck(o.Child()); err != nil {
 			return err
 		}
 	}

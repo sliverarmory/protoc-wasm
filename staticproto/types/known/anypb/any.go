@@ -1,5 +1,4 @@
-// Package anypb packs static messages into Any and unpacks them into an
-// explicitly supplied type. No global type registry is required.
+// Package anypb packs static messages using caller-supplied type URLs.
 package anypb
 
 import (
@@ -9,38 +8,46 @@ import (
 	"github.com/sliverarmory/protoc-wasm/staticproto"
 )
 
-// New wraps a message with its standard type URL.
-func New(m staticproto.Message) (*Any, error) {
+// New packs m with the application-provided type URL. The caller owns
+// the mapping between a concrete Go type and its URL.
+func New(typeURL string, m staticproto.Message) (*Any, error) {
 	a := new(Any)
-	if err := a.MarshalFrom(m); err != nil {
+	if err := a.MarshalFrom(typeURL, m); err != nil {
 		return nil, err
 	}
 	return a, nil
 }
 
-// MarshalFrom replaces the type URL and payload on success.
-func (a *Any) MarshalFrom(m staticproto.Message) error {
+// MarshalFrom replaces the URL and payload after successfully encoding m.
+func (a *Any) MarshalFrom(typeURL string, m staticproto.Message) error {
 	if a == nil || m == nil {
-		return errors.New("anypb: nil message")
+		return staticproto.ErrNil
+	}
+	if name(typeURL) == "" || !strings.Contains(typeURL, "/") {
+		return errors.New("anypb: invalid type URL")
 	}
 	b, err := staticproto.Marshal(m)
 	if err != nil {
 		return err
 	}
-	a.TypeUrl = "type.googleapis.com/" + m.StaticName()
-	a.Value = b
+	a.TypeUrl, a.Value = typeURL, b
 	return nil
 }
 
-// MessageIs compares the final type URL segment with the full protobuf name.
-func (a *Any) MessageIs(m staticproto.Message) bool {
-	url := a.GetTypeUrl()
-	return m != nil && url[strings.LastIndexByte(url, '/')+1:] == m.StaticName()
+func name(url string) string { return url[strings.LastIndexByte(url, '/')+1:] }
+
+// MessageName reads the type name from the wire, without a registry.
+func (a *Any) MessageName() string { return name(a.GetTypeUrl()) }
+
+// MessageIs compares the last segment of a URL or an explicit full name.
+func (a *Any) MessageIs(expected string) bool {
+	return a.MessageName() != "" && a.MessageName() == name(expected)
 }
 
-// UnmarshalTo checks the embedded type before decoding into dst.
-func (a *Any) UnmarshalTo(dst staticproto.Message) error {
-	if !a.MessageIs(dst) {
+// UnmarshalTo checks the wire type against the caller's expectation.
+// Static messages carry no names, so the caller must select the matching dst.
+func (a *Any) UnmarshalTo(expected string, dst staticproto.Message) error {
+	if !a.MessageIs(expected) {
 		return errors.New("anypb: mismatched message type")
 	}
 	return staticproto.Unmarshal(a.Value, dst)
