@@ -27,3 +27,18 @@ this module with a local `replace` directive. Keep the runtime version in both
 modules aligned when rebasing the generator.
 
 Run `go test ./...` from this directory to test the nested module.
+
+### Consuming the compiler API
+
+The root module uses this checkout's `generator` directory with a local
+replacement. Consumers must instead specify a replacement at the same pinned
+repository revision, since dependency-local replacements are ignored. For
+example, when using revision `ade98bfed13a`:
+
+```go
+replace google.golang.org/protobuf/sliverarmory => github.com/sliverarmory/protoc-wasm/generator v0.0.0-20261230011324-ade98bfed13a
+```
+
+Keep this replacement aligned with `github.com/sliverarmory/protoc-wasm` and
+`staticproto`. This module retains its declared `google.golang.org/protobuf`
+prefix to access the upstream generator's internal implementation packages.

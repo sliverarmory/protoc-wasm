@@ -2,7 +2,7 @@
 # Regenerate static well-known types and the compatibility examples.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-go run ./cmd/protoc -I cmd/protoc/include --go_out=. \
+go run ./cmd/protoc -I compiler/include --go_out=. \
   --go_opt=mode=static --go_opt=module=github.com/sliverarmory/protoc-wasm \
   google/protobuf/{any,duration,empty,field_mask,struct,timestamp,wrappers}.proto
 

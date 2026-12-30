@@ -4,8 +4,8 @@ on:
   pull_request:
     paths:
       - 'wasm/**'
-      - 'cmd/protoc/protoc.wasm'
-      - 'cmd/protoc/include/**'
+      - 'compiler/protoc.wasm'
+      - 'compiler/include/**'
       - '.github/workflows/wasm.yml'
 
 permissions:
@@ -26,10 +26,10 @@ jobs:
         run: ./wasm/build.sh
       - name: Test the rebuilt compiler and compare bundled includes
         run: |
-          git diff --exit-code -- cmd/protoc/include
+          git diff --exit-code -- compiler/include
           go test -count=1 -v ./cmd/protoc
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: protoc-wasm
-          path: cmd/protoc/protoc.wasm
+          path: compiler/protoc.wasm
           if-no-files-found: error

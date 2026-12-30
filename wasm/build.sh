@@ -43,7 +43,7 @@ cp wasm/subprocess.cc .build/protobuf/src/google/protobuf/compiler/
 cmake -S wasm -B .build -G Ninja -DCMAKE_BUILD_TYPE=MinSizeRel \
   -DCMAKE_TOOLCHAIN_FILE="$WASI_SDK_PREFIX/share/cmake/wasi-sdk.cmake"
 cmake --build .build --target protoc --parallel "${JOBS:-4}"
-cp .build/protoc.wasm cmd/protoc/
-chmod 0644 cmd/protoc/protoc.wasm
+cp .build/protoc.wasm compiler/
+chmod 0644 compiler/protoc.wasm
 bash wasm/includes.sh
-shasum -a 256 cmd/protoc/protoc.wasm
+shasum -a 256 compiler/protoc.wasm

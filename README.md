@@ -124,6 +124,38 @@ Static messages cannot be passed to APIs requiring the standard
 `proto.Message`, such as `protojson` or the default gRPC protobuf codec.
 Use the default generator for those APIs, descriptor options and MessageSet.
 
+## Go API
+
+The `compiler` package exposes the same embedded compiler without spawning a
+process or changing the application's working directory. For schema files in an
+`fs.FS`, use a self-contained generation request:
+
+```go
+err := compiler.Generate(ctx, compiler.GenerateOptions{
+    Sources:   os.DirFS("schemas"),
+    Files:     []string{"address.proto", "book.proto"},
+    OutputDir: outputDir, // An existing output directory.
+    Mode:      "upstream", // Or "static" for a complete static dependency graph.
+    Stderr:    diagnostics,
+})
+```
+
+`Generate` mounts schemas read-only and permits only the built-in Go generator.
+Each invocation owns its WASI runtime and plugin state, supports context
+cancellation, and can run concurrently with separate output directories. Set
+`CacheDir` to reuse compiled WebAssembly; generation also works without a cache.
+
+Use `compiler.Run(ctx, args, compiler.Options{WorkingDir: dir, ...})` for ordinary
+protoc command arguments and native plugins. Like the CLI, this lower-level API
+has the caller's normal filesystem and native plugin access. Streams and the
+working directory are explicit and do not mutate process-global state.
+
+The compiler and static runtime must use the same pinned revision. When
+consuming the unpublished nested generator module directly, the top-level
+consumer must supply the versioned module replacement documented in the
+[generator module](generator/README.md); dependency-local replacements do not
+propagate into consuming modules.
+
 ## Develop
 
 Use Go 1.25 or newer. The checked-in WebAssembly module and imports allow a
@@ -215,7 +247,7 @@ Run `./wasm/build.sh` on Linux or macOS with Bash, curl, tar, patch, shasum,
 CMake 3.20+ and Ninja. Set `JOBS` to control parallelism (default 4). The
 script verifies the archives before unpacking them in `.build/`. It downloads
 WASI SDK 29.0 unless you provide `WASI_SDK_PREFIX` pointing to that SDK.
-Commit the regenerated `cmd/protoc/protoc.wasm` and `cmd/protoc/include/` with
+Commit the regenerated `compiler/protoc.wasm` and `compiler/include/` with
 source changes. The Rebuild WebAssembly workflow builds from source on demand
 and on PRs that change these inputs, tests the result and uploads the module.
 
